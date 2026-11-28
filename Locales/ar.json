@@ -75,7 +75,7 @@
   "About": "حول التطبيق",
   "Version": "الإصدار {0}",
   "SupportedCameras": "الكاميرات المدعومة",
-  "LatestReleases": "أحدث الإصدارات",
+  "CheckForUpdates": "التحقّق من وجود تحديثات",
   "Close": "إغلاق",
   "CameraDiagnostics": "تشخيص الكاميرا",
   "OpenPhoto": "فتح صورة أصلية",

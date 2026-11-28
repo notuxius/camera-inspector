@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "camera-inspector"
-version = "0.10.4"
+version = "0.10.5"
 dependencies = [
  "cc",
  "chrono",
