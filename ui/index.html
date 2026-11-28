@@ -91,7 +91,18 @@
         <button id="discover" data-tr="WifiFind">Find cameras</button>
       </div>
       <form id="wifi-form">
-        <label><span data-tr="WifiAddress">Camera IP address</span><input id="address" inputmode="decimal" dir="ltr" autocomplete="off"></label>
+        <fieldset id="wifi-address" class="wifi-address">
+          <legend data-tr="WifiAddress">Camera IP address</legend>
+          <div class="wifi-octets" dir="ltr">
+            <input aria-label="1" inputmode="numeric" maxlength="3" autocomplete="off">
+            <span aria-hidden="true">.</span>
+            <input aria-label="2" inputmode="numeric" maxlength="3" autocomplete="off">
+            <span aria-hidden="true">.</span>
+            <input aria-label="3" inputmode="numeric" maxlength="3" autocomplete="off">
+            <span aria-hidden="true">.</span>
+            <input aria-label="4" inputmode="numeric" maxlength="3" autocomplete="off">
+          </div>
+        </fieldset>
         <p id="wifi-status" role="status" class="muted"></p>
         <div class="dialog-buttons">
           <button type="button" id="close-wifi" data-tr="Close">Close</button>
@@ -111,7 +122,7 @@
         <p class="muted" id="version"></p>
         <div class="links">
           <a href="https://github.com/notuxius/camera-inspector#brand-support" data-tr="SupportedCameras">Supported cameras</a>
-          <a href="https://github.com/notuxius/camera-inspector/releases/latest" data-tr="CheckForUpdates">Check for updates</a>
+          <a href="https://github.com/notuxius/camera-inspector/releases" data-tr="ReleaseList">Release list</a>
         </div>
       </aside>
       <p id="settings-error" class="error" role="alert" hidden></p>

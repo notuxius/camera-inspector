@@ -118,10 +118,8 @@ p { margin: .45rem 0; }
 .error { color: var(--error); }
 .dashboard {
   --wide-padding: 28px;
-  max-width: 1136px;
   min-height: 100vh;
   padding: var(--wide-padding);
-  margin-inline: auto;
   display: grid;
   grid-template-rows: auto 1fr;
   gap: 18px;
@@ -174,6 +172,10 @@ dialog aside { padding: 12px 0 2px; border-top: 1px solid var(--border); margin-
 .dialog-buttons { justify-content: end; margin-top: 15px; }
 .wifi-discover { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end; gap: 8px; }
 .wifi-discover button { margin-bottom: 10px; }
+.wifi-address { border: 0; padding: 0; margin: 10px 0; }
+.wifi-address legend { padding: 0; margin-bottom: 5px; }
+.wifi-octets { display: inline-flex; align-items: center; gap: 8px; }
+.wifi-octets input { width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
 @media (max-width: 725px) {
   .dashboard { padding: 15px; }
   .overview { grid-template-columns: minmax(0, 1fr); }

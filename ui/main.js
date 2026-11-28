@@ -395,9 +395,60 @@ el("photo").addEventListener("click", async () => {
   }
 });
 
+const wifiOctets = Array.from(el("wifi-address").querySelectorAll("input"));
+
+function setWifiAddress(address) {
+  const parts = address.split(".");
+  wifiOctets.forEach((input, index) => { input.value = parts[index] ?? ""; });
+}
+
+wifiOctets.forEach((input, index) => {
+  const focusNext = () => {
+    const next = wifiOctets[index + 1];
+    next?.focus();
+    next?.select();
+  };
+
+  input.addEventListener("input", event => {
+    const digits = input.value.replace(/\D/g, "").slice(0, input.maxLength);
+    if (input.value !== digits) input.value = digits;
+    else if (event.inputType === "insertText" && !event.isComposing &&
+             digits.length === input.maxLength && input.selectionEnd === digits.length) focusNext();
+  });
+  input.addEventListener("keydown", event => {
+    const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
+    const { value, selectionStart, selectionEnd } = input;
+    const hasSelection = selectionStart !== selectionEnd;
+    if (key === ".") {
+      event.preventDefault();
+      if (value && !hasSelection) focusNext();
+      return;
+    }
+
+    const plainArrow = !hasSelection && !(altKey || ctrlKey || metaKey || shiftKey);
+    const moveLeft = (key === "Backspace" && !value) || (plainArrow && key === "ArrowLeft" && selectionStart === 0);
+    const moveRight = plainArrow && key === "ArrowRight" && selectionEnd === value.length;
+    if (!moveLeft && !moveRight) return;
+
+    const neighbor = wifiOctets[index + (moveLeft ? -1 : 1)];
+    if (!neighbor) return;
+    const caret = moveLeft ? neighbor.value.length : 0;
+    event.preventDefault();
+    neighbor.focus();
+    neighbor.setSelectionRange(caret, caret);
+  });
+  input.addEventListener("paste", event => {
+    const address = event.clipboardData.getData("text").trim();
+    if (!address.includes(".")) return;
+    event.preventDefault();
+    if (validAddress(address)) setWifiAddress(address);
+    else text("wifi-status", t("WifiInvalidAddress"));
+  });
+});
+
 function setWifiBusy(value) {
   wifiBusy = value;
-  for (const id of ["address", "discover", "connect-wifi"]) el(id).disabled = value;
+  for (const id of ["wifi-address", "discover", "connect-wifi"]) el(id).disabled = value;
   setSelectBusy(el("addresses"), value);
 }
 
@@ -421,7 +472,7 @@ el("discover").addEventListener("click", async () => {
   try {
     const addresses = await invoke("scan_wifi");
     setupSelect(el("addresses"), addresses.map(address => [address, address]));
-    if (addresses.length && !el("address").value.trim()) el("address").value = addresses[0];
+    if (addresses.length && wifiOctets.every(input => !input.value)) setWifiAddress(addresses[0]);
     text("wifi-status", addresses.length ? "" : t("WifiNone"));
   } catch (error) {
     if (!error?.cancelled) text("wifi-status", t("WifiFailed"));
@@ -431,13 +482,13 @@ el("discover").addEventListener("click", async () => {
 });
 
 el("addresses").addEventListener("change", () => {
-  el("address").value = el("addresses").value;
+  setWifiAddress(el("addresses").value);
 });
 
 el("wifi-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (wifiBusy) return;
-  const address = el("address").value.trim();
+  const address = wifiOctets.map(input => input.value).join(".");
   if (!validAddress(address)) {
     text("wifi-status", t("WifiInvalidAddress"));
     return;
