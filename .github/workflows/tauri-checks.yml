@@ -123,9 +123,44 @@ jobs:
           $packages = @(Get-ChildItem src-tauri/target/release/bundle/nsis -File -Filter "*_${version}_*-setup.exe")
           if ($packages.Count -ne 1) { throw "Expected one installer for version $version." }
           $location = Join-Path $env:RUNNER_TEMP 'Camera Inspector smoke'
-          $installer = Start-Process -FilePath $packages[0].FullName -ArgumentList "/S /D=$location" -WindowStyle Hidden -PassThru
-          if (!$installer.WaitForExit(60000)) { $installer.Kill(); throw 'Installer timed out.' }
-          if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)." }
+          function Invoke-Installer($options) {
+            $installer = Start-Process -FilePath $packages[0].FullName -ArgumentList $options -WindowStyle Hidden -PassThru
+            if (!$installer.WaitForExit(60000)) { $installer.Kill(); throw 'Installer timed out.' }
+            if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)." }
+          }
+          Invoke-Installer "/S /D=$location"
+          $binary = Join-Path $location 'camera-inspector.exe'
+          $installedHash = (Get-FileHash -LiteralPath $binary).Hash
+          $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Camera Inspector'
+          Set-ItemProperty -LiteralPath $registration -Name InPlaceTestMarker -Value 'keep'
+          $settings = Join-Path $env:LOCALAPPDATA 'com.notuxius.camera-inspector'
+          $legacy = Join-Path $env:LOCALAPPDATA 'Camera Info'
+          $history = Join-Path $legacy 'Shutter History/smoke.json'
+          New-Item -ItemType Directory -Path $settings,(Split-Path -Parent $history) -Force | Out-Null
+          $preferences = @('language.txt','theme.txt','wifi-client.txt' | ForEach-Object {
+            Join-Path $settings $_
+            Join-Path $legacy $_
+          }) + (Join-Path $settings 'window.json')
+          Set-Content -LiteralPath ($preferences + $history) -Value 'keep'
+          foreach ($options in '/S','/S /FRESH') {
+            Set-ItemProperty -LiteralPath $registration -Name DisplayVersion -Value '0.0.0'
+            Set-Content -LiteralPath $binary -Value 'old executable'
+            Invoke-Installer $options
+            if ((Get-FileHash -LiteralPath $binary).Hash -ne $installedHash -or
+                (Get-ItemProperty -LiteralPath $registration).InPlaceTestMarker -ne 'keep' -or
+                (Get-ItemProperty -LiteralPath $registration).DisplayVersion -ne $version) {
+              throw "Installer failed to update the existing installation with $options."
+            }
+            foreach ($preference in $preferences) {
+              if ($options -eq '/S' -and (Get-Content -LiteralPath $preference) -ne 'keep') {
+                throw "Update changed $preference."
+              }
+              if ($options -eq '/S /FRESH' -and (Test-Path -LiteralPath $preference)) {
+                throw "Fresh install did not clear $preference."
+              }
+            }
+            if ((Get-Content -LiteralPath $history) -ne 'keep') { throw 'Installer changed shutter history.' }
+          }
           $notices = @{
             'LICENSE.txt' = 'LICENSE'
             'THIRD-PARTY.txt' = 'src-tauri/generated-licenses/THIRD-PARTY.txt'
@@ -140,7 +175,7 @@ jobs:
               throw "License notice differs after installation: $($notice.Key)"
             }
           }
-          $app = Start-Process -FilePath (Join-Path $location 'camera-inspector.exe') -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
+          $app = Start-Process -FilePath $binary -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
           if (!$app.WaitForExit(30000)) { $app.Kill(); throw 'Desktop app did not load.' }
           if ($app.ExitCode -ne 0) { throw "Desktop app exited with $($app.ExitCode)." }
           Copy-Item -LiteralPath $packages[0].FullName -Destination $env:PACKAGE_FILE

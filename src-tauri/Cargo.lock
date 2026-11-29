@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "camera-inspector"
-version = "0.10.6"
+version = "0.11.0"
 dependencies = [
  "cc",
  "chrono",
@@ -402,6 +402,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "socket2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

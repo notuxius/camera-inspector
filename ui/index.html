@@ -103,7 +103,15 @@
             <input aria-label="4" inputmode="numeric" maxlength="3" autocomplete="off">
           </div>
         </fieldset>
-        <p id="wifi-status" role="status" class="muted"></p>
+        <p class="wifi-status muted">
+          <span id="wifi-status" role="status"></span>
+          <!-- Reserve room for every translated status so the centered dialog stays in place. -->
+          <span aria-hidden="true" data-tr="WifiSearching"></span>
+          <span aria-hidden="true" data-tr="WifiNone"></span>
+          <span aria-hidden="true" data-tr="WifiInvalidAddress"></span>
+          <span aria-hidden="true" data-tr="WifiPairing"></span>
+          <span aria-hidden="true" data-tr="WifiFailed"></span>
+        </p>
         <div class="dialog-buttons">
           <button type="button" id="close-wifi" data-tr="Close">Close</button>
           <button type="submit" id="connect-wifi" class="primary" data-tr="WifiConnect">Connect</button>

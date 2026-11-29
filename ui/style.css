@@ -136,6 +136,8 @@ p { margin: .45rem 0; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
 .usage-card { display: flex; flex-direction: column; }
 .count { margin-top: auto; font-size: clamp(2.6rem, 6vw, 4.2rem); font-weight: 650; line-height: 1.04; font-variant-numeric: tabular-nums; text-align: start; unicode-bidi: isolate; }
+[data-not-read] { color: var(--muted); }
+.count[data-not-read] { font-size: clamp(1.55rem, 3.5vw, 2.5rem); overflow-wrap: anywhere; }
 [dir="rtl"] .count { text-align: right; }
 .usage-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; font-weight: 700; color: var(--zone-color, var(--muted)); }
 .scale { position: relative; margin: 9px 0 5px; }
@@ -161,6 +163,7 @@ p { margin: .45rem 0; }
 .issue-list p, #app-list p { margin: 0; }
 .issue-list .problem { color: var(--error); font-weight: 600; }
 .app-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
+.app-row a { overflow-wrap: anywhere; }
 .manual { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .manual input { width: 12ch; text-align: end; }
 #manual-error { flex-basis: 100%; }
@@ -171,11 +174,15 @@ dialog aside { padding: 12px 0 2px; border-top: 1px solid var(--border); margin-
 .links, .dialog-buttons { display: flex; flex-wrap: wrap; gap: 9px 15px; }
 .dialog-buttons { justify-content: end; margin-top: 15px; }
 .wifi-discover { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end; gap: 8px; }
+.wifi-discover label { grid-template-columns: minmax(0, 1fr); }
 .wifi-discover button { margin-bottom: 10px; }
 .wifi-address { border: 0; padding: 0; margin: 10px 0; }
 .wifi-address legend { padding: 0; margin-bottom: 5px; }
 .wifi-octets { display: inline-flex; align-items: center; gap: 8px; }
 .wifi-octets input { width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
+.wifi-status { display: grid; overflow-wrap: anywhere; }
+.wifi-status > span { grid-area: 1 / 1; }
+.wifi-status > [aria-hidden] { visibility: hidden; }
 @media (max-width: 725px) {
   .dashboard { padding: 15px; }
   .overview { grid-template-columns: minmax(0, 1fr); }

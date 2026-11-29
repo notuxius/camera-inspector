@@ -2,9 +2,10 @@
 use crate::camera::{invalid, Reading, Source};
 use crate::canon::{model_key, read_eos};
 use crate::ptp::{le16, le32, le64, DeviceInfo, Direction, Reply, Transport, GET_DEVICE_INFO, GET_PROPERTY, MAX_DATA, OK};
+use socket2::{Domain, Protocol, Socket, Type};
 use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
-use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpStream, UdpSocket};
+use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -12,6 +13,7 @@ use uuid::Uuid;
 
 pub const PORT: u16 = 15740;
 const EOS_SERVICE: &str = "urn:schemas-canon-com:service:ICPO-WFTEOSSystemService:1";
+const SSDP_GROUP: SocketAddrV4 = SocketAddrV4::new(Ipv4Addr::new(239, 255, 255, 250), 1900);
 const IO_INTERVAL: Duration = Duration::from_millis(200);
 
 pub fn parse_address(text: &str) -> Option<Ipv4Addr> {
@@ -20,41 +22,75 @@ pub fn parse_address(text: &str) -> Option<Ipv4Addr> {
 }
 
 pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<Ipv4Addr>> {
+    check_cancel(cancel)?;
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
-    socket.set_read_timeout(Some(IO_INTERVAL))?;
+    // A local SSDP service can already own the multicast port.
+    let announcements = listen_for_announcements().ok();
     let request = format!(
         "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: {EOS_SERVICE}\r\n\r\n"
     );
-    socket.send_to(request.as_bytes(), (Ipv4Addr::new(239, 255, 255, 250), 1900))?;
+    socket.send_to(request.as_bytes(), SSDP_GROUP)?;
+    socket.set_nonblocking(true)?;
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut addresses = BTreeSet::new();
     let mut bytes = [0; 4097];
     while addresses.len() < 16 && Instant::now() < deadline {
         check_cancel(cancel)?;
-        match socket.recv_from(&mut bytes) {
-            Ok((size, SocketAddr::V4(sender))) if is_discovery_reply(&bytes[..size]) => {
-                addresses.insert(*sender.ip());
-            }
-            Ok(_) => {}
-            Err(error) if retryable(&error) => {}
-            Err(error) => return Err(error),
+        let reply = receive_discovery(&socket, &mut bytes, &mut addresses)?;
+        let announcement = addresses.len() < 16 && announcements.as_ref().is_some_and(|socket| {
+            receive_discovery(socket, &mut bytes, &mut addresses).unwrap_or(false)
+        });
+        if !reply && !announcement {
+            thread::sleep(IO_INTERVAL.min(deadline.saturating_duration_since(Instant::now())));
         }
     }
+    check_cancel(cancel)?;
     Ok(addresses.into_iter().collect())
 }
 
-fn is_discovery_reply(reply: &[u8]) -> bool {
-    if reply.len() > 4096 {
+fn listen_for_announcements() -> io::Result<UdpSocket> {
+    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    socket.set_reuse_address(true)?;
+    socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, SSDP_GROUP.port())).into())?;
+    socket.join_multicast_v4(SSDP_GROUP.ip(), &Ipv4Addr::UNSPECIFIED)?;
+    socket.set_nonblocking(true)?;
+    Ok(socket.into())
+}
+
+fn receive_discovery(socket: &UdpSocket, bytes: &mut [u8], addresses: &mut BTreeSet<Ipv4Addr>) -> io::Result<bool> {
+    match socket.recv_from(bytes) {
+        Ok((size, sender)) => {
+            if let SocketAddr::V4(sender) = sender
+                && is_discovery_message(&bytes[..size])
+            {
+                addresses.insert(*sender.ip());
+            }
+            Ok(true)
+        }
+        Err(error) if retryable(&error) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn is_discovery_message(message: &[u8]) -> bool {
+    if message.len() > 4096 {
         return false;
     }
-    let Ok(reply) = std::str::from_utf8(reply) else { return false };
-    let mut lines = reply.split("\r\n");
-    lines.next().is_some_and(|line| line.to_ascii_uppercase().starts_with("HTTP/1.1 200 ")) &&
-        lines.take_while(|line| !line.is_empty()).any(|line| {
+    let Ok(message) = std::str::from_utf8(message) else { return false };
+    let mut lines = message.split("\r\n");
+    let start = lines.next().unwrap_or_default();
+    let has_header = |name, expected| {
+        lines.clone().take_while(|line| !line.is_empty()).any(|line| {
             line.split_once(':').is_some_and(|(header, value)| {
-                header.eq_ignore_ascii_case("ST") && value.trim().eq_ignore_ascii_case(EOS_SERVICE)
+                header.eq_ignore_ascii_case(name) && value.trim().eq_ignore_ascii_case(expected)
             })
         })
+    };
+    if start.to_ascii_uppercase().starts_with("HTTP/1.1 200 ") {
+        return has_header("ST", EOS_SERVICE);
+    }
+    start.eq_ignore_ascii_case("NOTIFY * HTTP/1.1") &&
+        has_header("NT", EOS_SERVICE) && has_header("NTS", "ssdp:alive")
 }
 
 pub fn read(endpoint: SocketAddr, client_id: Uuid, cancel: &AtomicBool) -> io::Result<Reading> {
@@ -311,11 +347,19 @@ mod tests {
 
     #[test]
     fn discovers_only_eos_pairing_and_validates_ip() {
-        assert!(is_discovery_reply(format!("HTTP/1.1 200 OK\r\nST: {EOS_SERVICE}\r\n\r\n").as_bytes()));
-        assert!(!is_discovery_reply(b"HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n\r\n"));
+        assert!(is_discovery_message(format!("HTTP/1.1 200 OK\r\nST: {EOS_SERVICE}\r\n\r\n").as_bytes()));
+        assert!(!is_discovery_message(b"HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n\r\n"));
         assert!(parse_address(" 192.168.1.42 ").is_some());
         assert!(parse_address("192.168.1.42:15740").is_none());
         assert!(parse_address("239.255.255.250").is_none());
+    }
+
+    #[test]
+    fn discovers_live_eos_announcements_only() {
+        let announcement = |service, state| format!("NOTIFY * HTTP/1.1\r\nNT: {service}\r\nNTS: {state}\r\n\r\n");
+        assert!(is_discovery_message(announcement(EOS_SERVICE, "ssdp:alive").as_bytes()));
+        assert!(!is_discovery_message(announcement(EOS_SERVICE, "ssdp:byebye").as_bytes()));
+        assert!(!is_discovery_message(announcement("upnp:rootdevice", "ssdp:alive").as_bytes()));
     }
 
     #[test]

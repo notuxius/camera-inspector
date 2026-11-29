@@ -64,6 +64,7 @@ pub struct Reading {
     pub serial: Option<String>,
     pub firmware: Option<String>,
     pub battery: Option<u32>,
+    pub battery_low: bool,
     pub count: Option<ShutterCount>,
     pub source: Source,
     pub device_error_code: Option<u32>,
@@ -75,7 +76,7 @@ impl Reading {
     pub fn new(model: String, maker: String, source: Source) -> Self {
         Self {
             model, maker, source,
-            serial: None, firmware: None, battery: None, count: None,
+            serial: None, firmware: None, battery: None, battery_low: false, count: None,
             device_error_code: None, error_source: ErrorSource::CanonEos, storage_issues: None,
         }
     }

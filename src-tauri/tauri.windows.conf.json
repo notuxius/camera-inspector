@@ -1,6 +1,11 @@
 
 {
   "bundle": {
+    "windows": {
+      "nsis": {
+        "template": "windows/installer.nsi"
+      }
+    },
     "resources": {
       "attributions/windows/": "licenses/windows/"
     }

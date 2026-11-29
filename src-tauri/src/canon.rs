@@ -109,7 +109,12 @@ struct Events {
     scalar_release: Option<u32>,
     mechanical_release: Option<ShutterCount>,
     error: Option<u32>,
-    battery: Option<u32>,
+    battery: Option<BatteryLevel>,
+}
+
+enum BatteryLevel {
+    Percent(u32),
+    Low,
 }
 
 impl Events {
@@ -129,7 +134,12 @@ impl Events {
                     match property {
                         0xD1C4 => self.error = Some(value),
                         0xD111 => self.battery = match value {
-                            1 => Some(50), 2 => Some(100), 4 => Some(75), 5 => Some(25), _ => None,
+                            0 => Some(BatteryLevel::Low),
+                            1 => Some(BatteryLevel::Percent(50)),
+                            2 => Some(BatteryLevel::Percent(100)),
+                            4 => Some(BatteryLevel::Percent(75)),
+                            5 => Some(BatteryLevel::Percent(25)),
+                            _ => None,
                         },
                         LEGACY_PROPERTY if value != u32::MAX => self.legacy = Some(value),
                         RELEASE_PROPERTY if value != u32::MAX => self.scalar_release = Some(value),
@@ -158,8 +168,12 @@ impl Events {
             .or_else(|| self.scalar_release.map(|value|
                 ShutterCount::live(value, CountKind::Unspecified, RELEASE_PROPERTY, false)));
         reading.device_error_code = self.error;
-        if wifi {
-            reading.battery = reading.battery.or(self.battery);
+        if wifi && reading.battery.is_none() {
+            match self.battery {
+                Some(BatteryLevel::Percent(value)) => reading.battery = Some(value),
+                Some(BatteryLevel::Low) => reading.battery_low = true,
+                None => {}
+            }
         }
     }
 }
@@ -209,6 +223,8 @@ pub fn read_eos(
         }
         poll(transport, &mut report, 3, wifi)?;
         if supports(REQUEST_PROPERTY) {
+            // The EOS 6D Mark II times out on the legacy property request over Wi-Fi.
+            let skip_legacy_request = wifi && protocol == Protocol::Monitor && model_key(&reading.model) == "EOS6DMARKII";
             for property in if protocol == Protocol::Release {
                 &[RELEASE_PROPERTY, LEGACY_PROPERTY][..]
             } else {
@@ -217,7 +233,7 @@ pub fn read_eos(
                 if report.has_mechanical() {
                     break;
                 }
-                if (*property == LEGACY_PROPERTY && report.legacy.is_some())
+                if (*property == LEGACY_PROPERTY && (report.legacy.is_some() || skip_legacy_request))
                     || (*property == RELEASE_PROPERTY && protocol != Protocol::Release && report.scalar_release.is_some())
                 {
                     continue;

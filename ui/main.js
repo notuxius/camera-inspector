@@ -130,8 +130,18 @@ function countText(value, bound) {
   return (bound && value > 0 ? "≤ " : "") + number(value);
 }
 
+function showReadingValue(id, value, missing, direction = "ltr") {
+  const field = el(id);
+  const notRead = value == null && missing != null;
+  field.textContent = value ?? missing ?? "—";
+  field.toggleAttribute("data-not-read", notRead);
+  field.dir = notRead ? "" : direction;
+}
+
 function render() {
   const reading = report?.reading;
+  const isLive = live(reading);
+  const missing = isLive ? t("ReadingNotRead") : null;
   const durability = rating(reading);
   const max = durability?.[0];
   const count = manual === null ? reading?.count : { value: manual, kind: "Mechanical", isUpperBound: false };
@@ -139,11 +149,15 @@ function render() {
   const zone = score?.zone;
   const ratio = count?.isUpperBound ? Math.ceil((score?.ratio ?? 0) * 1000) / 1000 : Math.floor((score?.ratio ?? 0) * 1000) / 1000;
   const displayedPercent = score ? (count.isUpperBound && count.value > 0 ? "≤ " : "") + percent(ratio, 1) : "";
-  const battery = reading?.battery == null ? "—" : percent(reading.battery / 100);
+  const batteryLow = reading?.batteryLow === true;
+  const battery = batteryLow ? t("Low") : reading?.battery == null ? null : percent(reading.battery / 100);
   text("model", !reading ? t("NoCameraConnected") : reading.model === "Unknown camera" ? t("UnknownCamera") : reading.model);
   el("model").dir = reading && reading.model !== "Unknown camera" ? "ltr" : "";
-  for (const key of ["maker", "serial", "firmware"]) text(key, reading?.[key] ?? "—");
-  text("battery", battery);
+  for (const key of ["maker", "serial", "firmware"]) {
+    const value = reading?.[key]?.trim();
+    showReadingValue(key, value && value !== "—" ? value : null, missing, key === "maker" ? "" : "ltr");
+  }
+  showReadingValue("battery", battery, missing, batteryLow ? "" : "ltr");
   text("source", !reading ? "—" : manual !== null ? t("ManualCount") : reading.source === "Wifi" ? "Wi-Fi" : reading.source.toUpperCase());
   visible("rating-row", Boolean(durability));
   if (durability) {
@@ -152,7 +166,7 @@ function render() {
     el("rating-link").textContent = reference.hostname.replace(/^www\./, "");
     el("rating-link").setAttribute("aria-label", t("RatingSource") + " — " + reading.maker);
   } else el("rating-link").removeAttribute("href");
-  text("count", count ? countText(count.value, count.isUpperBound) : "—");
+  showReadingValue("count", count ? countText(count.value, count.isUpperBound) : null, missing);
   text("count-label", t(count?.kind === "Mechanical" ? "MechanicalCount" : count?.kind === "Image" ? "ImageCount" : "ReportedCount"));
   text("rating", max ? t("Rating", max) : t("NoRating"));
   text("percent", displayedPercent);
@@ -161,7 +175,7 @@ function render() {
   el("marker").style.setProperty("--ratio", Math.min(100, (score?.ratio ?? 0) * 100) + "%");
   visible("marker", Boolean(score));
   let note = t(score ? "UsageBenchmark" : !reading ? "UsageComparison" : count?.kind === "Unspecified" ? "UsageUnspecified"
-    : count?.kind === "Image" ? "UsageImageCount" : !count ? live(reading) ? "NoUsbCount" : "PhotoCountUnavailable" : "UsageNeedsRating");
+    : count?.kind === "Image" ? "UsageImageCount" : !count ? isLive ? "NoUsbCount" : "PhotoCountUnavailable" : "UsageNeedsRating");
   if (count?.isUpperBound && count.value > 0) {
     note = t("CountRange", lowerBound(count), count.value);
     if (!max) note += " " + t("UsageNeedsRating");
@@ -176,7 +190,7 @@ function render() {
   const fuji = reading?.maker.toLowerCase().startsWith("fujifilm");
   const exact = reading?.count?.kind === "Mechanical" && (!reading.count.isUpperBound || reading.count.value === 0);
   const allowManual = Boolean((max || fuji) && !exact);
-  const photoFormat = live(reading) && !reading.count ? cameraPhotoFormat(reading) : null;
+  const photoFormat = isLive && !reading.count ? cameraPhotoFormat(reading) : null;
   visible("manual-form", allowManual);
   visible("reset-count", manual !== null);
   text("help-title", t(!reading ? "ConnectTitle" : allowManual && (!photoFormat || mobile?.mechanical) ? "ManualTitle" : "RefreshTitle"));
@@ -254,6 +268,7 @@ function renderIssues(reading, zone, displayedPercent, battery) {
   for (const [bit, message, fix] of issues) {
     if (storageIssues & bit) add(t(message), t(fix), true);
   }
+  if (live(reading) && storageIssues == null) add(t("StorageNotRead"));
   if (reading.battery != null && reading.battery <= 20) add(t("IssueLowBattery", battery), t("FixChargeBattery"), true);
   if (zone === "High") add(t("IssueHighShutterUsage", displayedPercent), t("FixHighShutterUsage"), true);
   if (live(reading) && report.comparison?.lastDecrease) add(t("IssueShutterCountDecreased"), t("FixShutterCountDecreased"), true);
@@ -263,6 +278,7 @@ function appendLink(row, label, url, accessibleLabel = label) {
   if (!url) return;
   const link = document.createElement("a");
   link.href = url;
+  link.dir = "auto";
   link.textContent = label;
   link.setAttribute("aria-label", accessibleLabel);
   row.append(link);
@@ -282,14 +298,14 @@ function renderCompanionApps(mobile, desktop) {
     list.append(row);
     if (!mobile.compatibility && !mobile.mechanical) list.append(paragraph(t("CompanionPhotoTransfer"), "muted"));
   }
+  const isMac = preferences.platform === "macOS";
   for (const app of desktop) {
     const row = document.createElement("div");
     row.className = "app-row";
     row.append(paragraph(app.name));
-    const isMac = preferences.platform === "macOS";
-    const url = isMac ? app.macOS : app.windows;
-    if (url) appendLink(row, preferences.platform, url, app.name + " — " + preferences.platform);
-    else row.append(paragraph(t("CompanionPlatformOnly", isMac ? "Windows" : "macOS"), "muted"));
+    if (!isMac) appendLink(row, "Windows", app.windows, app.name + " — Windows");
+    appendLink(row, app.macOS, app.macOS, app.macOS + " — " + app.name + " (macOS)");
+    if (isMac && !app.macOS) row.append(paragraph(t("CompanionPlatformOnly", "Windows"), "muted"));
     list.append(row);
   }
 }
@@ -395,7 +411,18 @@ el("photo").addEventListener("click", async () => {
   }
 });
 
+const wifiDialog = el("wifi-dialog");
 const wifiOctets = Array.from(el("wifi-address").querySelectorAll("input"));
+let wifiScan = null;
+let wifiCancellation;
+let wifiRefreshTimer;
+let wifiDiscoveryFeedback = false;
+
+function setWifiStatus(key, discovery = false) {
+  wifiDiscoveryFeedback = discovery;
+  const message = key ? t(key) : "";
+  if (el("wifi-status").textContent !== message) text("wifi-status", message);
+}
 
 function setWifiAddress(address) {
   const parts = address.split(".");
@@ -442,7 +469,7 @@ wifiOctets.forEach((input, index) => {
     if (!address.includes(".")) return;
     event.preventDefault();
     if (validAddress(address)) setWifiAddress(address);
-    else text("wifi-status", t("WifiInvalidAddress"));
+    else setWifiStatus("WifiInvalidAddress");
   });
 });
 
@@ -453,33 +480,53 @@ function setWifiBusy(value) {
 }
 
 el("wifi").addEventListener("click", () => {
-  if (busy || wifiBusy) return;
+  if (busy || wifiBusy || wifiDialog.open) return;
   setupSelect(el("addresses"), []);
-  text("wifi-status", "");
-  el("wifi-dialog").showModal();
-  el("discover").click();
+  wifiDialog.showModal();
+  clearInterval(wifiRefreshTimer);
+  wifiRefreshTimer = setInterval(discoverWifi, 3000);
+  void discoverWifi(true);
 });
 
-el("close-wifi").addEventListener("click", () => el("wifi-dialog").close());
-el("wifi-dialog").addEventListener("close", () => {
-  if (wifiBusy) invoke("cancel_wifi").catch(console.error);
-});
-
-el("discover").addEventListener("click", async () => {
-  if (wifiBusy) return;
-  setWifiBusy(true);
-  text("wifi-status", t("WifiSearching"));
-  try {
-    const addresses = await invoke("scan_wifi");
-    setupSelect(el("addresses"), addresses.map(address => [address, address]));
-    if (addresses.length && wifiOctets.every(input => !input.value)) setWifiAddress(addresses[0]);
-    text("wifi-status", addresses.length ? "" : t("WifiNone"));
-  } catch (error) {
-    if (!error?.cancelled) text("wifi-status", t("WifiFailed"));
-  } finally {
-    setWifiBusy(false);
+el("close-wifi").addEventListener("click", () => wifiDialog.close());
+wifiDialog.addEventListener("close", async () => {
+  if (wifiDialog.open) return;
+  clearInterval(wifiRefreshTimer);
+  if (wifiBusy || wifiScan) {
+    wifiCancellation = invoke("cancel_wifi").catch(console.error);
+    await wifiCancellation;
+    wifiCancellation = undefined;
   }
 });
+
+async function discoverWifi(showProgress = false) {
+  if (!wifiDialog.open || wifiBusy) return;
+  if (showProgress) setWifiStatus("WifiSearching", true);
+  if (wifiScan) return;
+
+  setBusy(true);
+  try {
+    wifiScan = invoke("scan_wifi");
+    const addresses = await wifiScan;
+    if (!wifiDialog.open || wifiBusy) return;
+
+    const picker = el("addresses");
+    if (addresses.length !== picker.options.length || addresses.some((address, index) => address !== picker.options[index].value)) {
+      setupSelect(picker, addresses.map(address => [address, address]));
+      if (addresses.length && wifiOctets.every(input => !input.value)) setWifiAddress(addresses[0]);
+      picker.value = wifiOctets.map(input => input.value).join(".");
+    }
+    if (wifiDiscoveryFeedback) setWifiStatus(addresses.length ? "" : "WifiNone", true);
+  } catch (error) {
+    if (wifiDialog.open && !wifiBusy && wifiDiscoveryFeedback && !error?.cancelled) setWifiStatus("WifiFailed", true);
+  } finally {
+    if (wifiCancellation) await wifiCancellation;
+    wifiScan = null;
+    if (!wifiBusy) setBusy(false);
+  }
+}
+
+el("discover").addEventListener("click", () => discoverWifi(true));
 
 el("addresses").addEventListener("change", () => {
   setWifiAddress(el("addresses").value);
@@ -487,28 +534,32 @@ el("addresses").addEventListener("change", () => {
 
 el("wifi-form").addEventListener("submit", async event => {
   event.preventDefault();
-  if (wifiBusy) return;
+  if (!wifiDialog.open || wifiBusy) return;
   const address = wifiOctets.map(input => input.value).join(".");
   if (!validAddress(address)) {
-    text("wifi-status", t("WifiInvalidAddress"));
+    setWifiStatus("WifiInvalidAddress");
     return;
   }
   setWifiBusy(true);
   setBusy(true);
-  text("wifi-status", t("WifiPairing"));
+  setWifiStatus("WifiPairing");
   try {
+    // Discovery and pairing share the backend's camera operation lock.
+    if (wifiScan) await wifiScan.catch(() => {});
+    if (!wifiDialog.open) return;
     const response = await invoke("read_wifi", { address });
-    if (el("wifi-dialog").open) {
+    if (wifiDialog.open) {
       devices = [];
       activeDevice = "";
       renderPicker();
       applyReport(response, "WifiConnected");
       setWifiBusy(false);
-      el("wifi-dialog").close();
+      wifiDialog.close();
     }
   } catch (error) {
-    if (!error?.cancelled) text("wifi-status", t("WifiFailed"));
+    if (wifiDialog.open && !error?.cancelled) setWifiStatus("WifiFailed");
   } finally {
+    if (wifiCancellation) await wifiCancellation;
     setBusy(false);
     setWifiBusy(false);
   }

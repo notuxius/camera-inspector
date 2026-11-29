@@ -77,6 +77,25 @@ fn camera(product: u16) -> Reading {
 }
 
 #[test]
+fn eos_6d_mark_ii_wifi_skips_the_legacy_request_and_finishes_the_scan() {
+    for (code, percent, low) in [(5, Some(25), false), (0, None, true), (u32::MAX, None, false)] {
+        let mut reading = Reading::new("Canon EOS 6D Mark II".into(), "Canon".into(), Source::Wifi);
+        let battery = [16u32, 0xC189, 0xD111, code].into_iter().flat_map(u32::to_le_bytes).collect();
+        let mut transport = Camera::expect(vec![
+            control(0x9114, 1, OK), control(0x9115, 1, OK), read(0x9108, &[], Some(vec![])),
+            read(0x9116, &[], Some(battery)), read(0x9116, &[], None),
+            control(0x9127, RELEASE_PROPERTY, OK), read(0x9116, &[], None),
+            control(0x9115, 0, OK), control(0x9114, 0, OK),
+        ]);
+        canon::read_eos(&mut transport, &mut reading, Some(&[0x9114, 0x9115, 0x9108, 0x9116, 0x9127]), false).unwrap();
+        transport.complete();
+        assert_eq!(reading.battery, percent);
+        assert_eq!(reading.battery_low, low);
+        assert_eq!(reading.count, None);
+    }
+}
+
+#[test]
 fn emulates_all_twenty_four_canon_routes_at_the_ptp_boundary() {
     for product in [0x3199, 0x319a, 0x323a, 0x3250, 0x3253, 0x326f] {
         let mut reading = camera(product);

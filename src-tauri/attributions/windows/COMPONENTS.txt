@@ -1,6 +1,10 @@
 
 Windows package components
 
+The installer uses a modified Tauri CLI 2.13.0 template under the MIT license
+in tauri-LICENSE-MIT.txt. The upstream source is available at
+https://github.com/tauri-apps/tauri/tree/tauri-cli-v2.13.0/crates/tauri-bundler/src/bundle/windows/nsis
+
 The NSIS 3.13 installer and its standard plug-ins are distributed with the
 upstream notices in NSIS-COPYING.txt and NSISdl-LICENSE.txt. The source for NSIS
 and its LZMA compression component is available at
