@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "选择相机型号",
+  "CameraModelLabel": "相机型号",
+  "UseCameraModel": "使用此型号",
+  "ClearCameraModel": "清除选择",
+  "ManualSelection": "手动选择",
+  "ManualModelHelp": "扫描已连接的相机或打开原始照片以读取数据。",
   "ScanWifi": "通过 Wi-Fi 扫描",
   "WifiSetup": "在兼容相机上开启电脑配对模式。对于 Canon EOS，选择“连接至 EOS Utility”，并关闭电脑上的 EOS Utility。让相机和电脑加入同一网络，或将电脑连接到相机的 Wi-Fi。",
   "WifiAddress": "相机 IP 地址",
@@ -77,6 +83,7 @@
   "Version": "版本 {0}",
   "SupportedCameras": "支持的相机",
   "ReleaseList": "版本发布列表",
+  "WebpageLink": "网页链接",
   "Close": "关闭",
   "CameraDiagnostics": "相机诊断",
   "OpenPhoto": "打开原始照片",

@@ -13,7 +13,7 @@ use camera_inspector::{camera::{Device, Reading}, photo, wifi};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs, io,
-    net::{Ipv4Addr, SocketAddr},
+    net::SocketAddr,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}},
 };
@@ -111,7 +111,7 @@ async fn read_usb(state: State<'_, Inspector>, id: String) -> Result<Report, Cam
 }
 
 #[tauri::command]
-async fn scan_wifi(state: State<'_, Inspector>) -> Result<Vec<Ipv4Addr>, CameraFailure> {
+async fn scan_wifi(state: State<'_, Inspector>) -> Result<Vec<wifi::DiscoveredCamera>, CameraFailure> {
     background(state, |state| {
         state.cancelled.store(false, Ordering::Relaxed);
         wifi::discover(&state.cancelled)

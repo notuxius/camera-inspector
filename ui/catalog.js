@@ -408,3 +408,51 @@ export const sonyAliases = {
   "FX30": "ILMEFX30",
   "ZVE10II": "ZVE10M2"
 };
+
+export const cameraModels = {
+  "Canon": [
+    "EOS 5D Mark II", "EOS 5D Mark III", "EOS 5D Mark IV", "EOS 6D", "EOS 6D Mark II", "EOS 7D", "EOS 7D Mark II",
+    "EOS 70D", "EOS 80D", "EOS 90D", "EOS 850D", "EOS M50 Mark II", "EOS R", "EOS R1",
+    "EOS R3", "EOS R5", "EOS R5 C", "EOS R5 Mark II", "EOS R6", "EOS R6 Mark II", "EOS R6 Mark III",
+    "EOS R6 V", "EOS R7", "EOS R8", "EOS R8 Mark II", "EOS R10", "EOS R50", "EOS R50 V",
+    "EOS R100", "EOS RP", "PowerShot G7 X", "PowerShot G7 X Mark II", "PowerShot G7 X Mark III", "PowerShot V1",
+  ],
+  "Fujifilm": [
+    "GFX100RF", "X100VI", "X half", "X-E5", "X-M5", "X-S20", "X-T5",
+    "X-T30 III",
+  ],
+  "Hasselblad": [
+    "907X & CFV 100C", "X1D II 50C", "X2D 100C", "X2D II 100C",
+  ],
+  "Leica": [
+    "M11", "M EV1", "Q3", "Q3 43", "Q3 Monochrom", "SL3", "SL3-S",
+  ],
+  "Nikon": [
+    "D5", "D6", "D500", "D610", "D750", "D780", "D800",
+    "D810", "D850", "D3500", "D5300", "D5500", "D5600", "D7000",
+    "D7100", "D7200", "D7500", "Z 5", "Z 5II", "Z 5IIC", "Z 6",
+    "Z 6II", "Z 6III", "Z 7", "Z 7II", "Z 8", "Z 9", "Z 30",
+    "Z 50", "Z 50II", "Z f", "Z fc", "ZR",
+  ],
+  "Olympus": [
+    "E-M1 Mark III", "PEN-F",
+  ],
+  "OM System": [
+    "OM-1 Mark II", "OM-3", "OM-5 Mark II",
+  ],
+  "Panasonic": [
+    "Lumix G9 II", "Lumix GH7", "Lumix S1II", "Lumix S1IIE", "Lumix S1RII", "Lumix S5II", "Lumix S5IIX",
+  ],
+  "Pentax": [
+    "K-1 Mark II", "K-3 Mark III", "K-3 Mark III Monochrome", "KF",
+  ],
+  "Ricoh": [
+    "GR III", "GR IIIx", "GR IV", "GR IV HDF", "GR IV Monochrome",
+  ],
+  "Sony": [
+    "FX2", "FX3", "ZV-E10", "α1", "α1 II", "α7 III", "α7 IV",
+    "α7 V", "α7C", "α7C II", "α7CR", "α7R II", "α7R III", "α7R IV",
+    "α7R V", "α7R VI", "α7S II", "α7S III", "α9", "α9 II", "α9 III",
+    "α6100", "α6300", "α6400", "α6500", "α6600", "α6700",
+  ],
+};

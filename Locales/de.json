@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "Kameramodell auswählen",
+  "CameraModelLabel": "Kameramodell",
+  "UseCameraModel": "Modell verwenden",
+  "ClearCameraModel": "Auswahl löschen",
+  "ManualSelection": "Manuelle Auswahl",
+  "ManualModelHelp": "Scannen Sie eine angeschlossene Kamera oder öffnen Sie ein Originalfoto, um Messwerte zu laden.",
   "ScanWifi": "WLAN-Scan",
   "WifiSetup": "Aktivieren Sie an einer kompatiblen Kamera den PC-Kopplungsmodus. Wählen Sie bei Canon EOS „Mit EOS Utility verbinden“ und schließen Sie EOS Utility am PC. Verbinden Sie beide Geräte mit demselben Netzwerk oder den PC mit dem WLAN der Kamera.",
   "WifiAddress": "IP-Adresse der Kamera",
@@ -77,6 +83,7 @@
   "Version": "Version {0}",
   "SupportedCameras": "Unterstützte Kameras",
   "ReleaseList": "Versionsübersicht",
+  "WebpageLink": "Webseitenlink",
   "Close": "Schließen",
   "CameraDiagnostics": "Kameradiagnose",
   "OpenPhoto": "Originalfoto öffnen",

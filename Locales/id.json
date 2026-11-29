@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "Pilih model kamera",
+  "CameraModelLabel": "Model kamera",
+  "UseCameraModel": "Gunakan model",
+  "ClearCameraModel": "Hapus pilihan",
+  "ManualSelection": "Pilihan manual",
+  "ManualModelHelp": "Pindai kamera yang terhubung atau buka foto asli untuk memuat hasil pembacaan.",
   "ScanWifi": "Pindai via Wi-Fi",
   "WifiSetup": "Aktifkan mode pemasangan dengan PC pada kamera yang kompatibel. Pada Canon EOS, pilih “Connect to EOS Utility” dan tutup EOS Utility di PC. Gunakan jaringan yang sama atau hubungkan PC ke Wi-Fi kamera.",
   "WifiAddress": "Alamat IP kamera",
@@ -77,6 +83,7 @@
   "Version": "Versi {0}",
   "SupportedCameras": "Kamera yang didukung",
   "ReleaseList": "Daftar rilis",
+  "WebpageLink": "Tautan halaman web",
   "Close": "Tutup",
   "CameraDiagnostics": "Diagnostik kamera",
   "OpenPhoto": "Buka foto asli",

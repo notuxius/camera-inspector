@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "कैमरा मॉडल चुनें",
+  "CameraModelLabel": "कैमरा मॉडल",
+  "UseCameraModel": "यह मॉडल इस्तेमाल करें",
+  "ClearCameraModel": "चयन हटाएँ",
+  "ManualSelection": "मैन्युअल चयन",
+  "ManualModelHelp": "रीडिंग लोड करने के लिए कनेक्ट किए गए कैमरे को स्कैन करें या मूल फ़ोटो खोलें।",
   "ScanWifi": "Wi-Fi से स्कैन",
   "WifiSetup": "संगत कैमरे पर पीसी से पेयर करने का मोड चालू करें। Canon EOS पर “Connect to EOS Utility” चुनें और पीसी पर EOS Utility बंद करें। दोनों डिवाइस एक ही नेटवर्क से जोड़ें या पीसी को कैमरे के Wi-Fi से जोड़ें।",
   "WifiAddress": "कैमरे का IP पता",
@@ -77,6 +83,7 @@
   "Version": "संस्करण {0}",
   "SupportedCameras": "समर्थित कैमरे",
   "ReleaseList": "रिलीज़ की सूची",
+  "WebpageLink": "वेबपेज का लिंक",
   "Close": "बंद करें",
   "CameraDiagnostics": "कैमरा जाँच",
   "OpenPhoto": "मूल फ़ोटो खोलें",

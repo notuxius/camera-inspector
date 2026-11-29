@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "カメラの機種を選択",
+  "CameraModelLabel": "カメラの機種",
+  "UseCameraModel": "この機種を使用",
+  "ClearCameraModel": "選択を解除",
+  "ManualSelection": "手動選択",
+  "ManualModelHelp": "接続したカメラをスキャンするか、元の写真を開いてデータを読み込んでください。",
   "ScanWifi": "Wi-Fiでスキャン",
   "WifiSetup": "対応カメラをPCとのペアリングモードにします。Canon EOSでは「EOS Utilityと接続」を選び、PC側のEOS Utilityを終了します。カメラとPCを同じネットワークに接続するか、PCをカメラのWi-Fiに接続します。",
   "WifiAddress": "カメラのIPアドレス",
@@ -77,6 +83,7 @@
   "Version": "バージョン {0}",
   "SupportedCameras": "対応カメラ",
   "ReleaseList": "リリース一覧",
+  "WebpageLink": "ウェブページへのリンク",
   "Close": "閉じる",
   "CameraDiagnostics": "カメラ診断",
   "OpenPhoto": "オリジナル写真を開く",

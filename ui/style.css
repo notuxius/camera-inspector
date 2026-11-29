@@ -130,7 +130,8 @@ p { margin: .45rem 0; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--state-color, var(--muted)); flex: none; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px; margin-inline-start: auto; }
 .buttons button { white-space: nowrap; }
-.device-picker { width: 100%; display: flex; align-items: center; justify-content: end; gap: 8px; }
+.camera-controls { display: flex; flex: 0 0 100%; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.device-picker { display: flex; align-items: center; gap: 8px; }
 .device-picker select { min-width: 170px; max-width: min(55vw, 320px); }
 .overview { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
@@ -176,6 +177,8 @@ dialog aside { padding: 12px 0 2px; border-top: 1px solid var(--border); margin-
 .wifi-discover { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end; gap: 8px; }
 .wifi-discover label { grid-template-columns: minmax(0, 1fr); }
 .wifi-discover button { margin-bottom: 10px; }
+#addresses { text-align: center; }
+#clear-model { margin-inline-end: auto; }
 .wifi-address { border: 0; padding: 0; margin: 10px 0; }
 .wifi-address legend { padding: 0; margin-bottom: 5px; }
 .wifi-octets { display: inline-flex; align-items: center; gap: 8px; }

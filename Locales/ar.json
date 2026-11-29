@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "اختيار طراز الكاميرا",
+  "CameraModelLabel": "طراز الكاميرا",
+  "UseCameraModel": "استخدام هذا الطراز",
+  "ClearCameraModel": "مسح الاختيار",
+  "ManualSelection": "اختيار يدوي",
+  "ManualModelHelp": "افحص كاميرا متصلة أو افتح صورة أصلية لتحميل قراءة.",
   "ScanWifi": "فحص عبر Wi-Fi",
   "WifiSetup": "فعّل وضع الاقتران بالحاسوب على كاميرا متوافقة. في كاميرات Canon EOS، اختر الاتصال بـ EOS Utility وأغلق البرنامج على الحاسوب. صِل الجهازين بالشبكة نفسها أو صِل الحاسوب بشبكة Wi-Fi الخاصة بالكاميرا.",
   "WifiAddress": "عنوان IP للكاميرا",
@@ -77,6 +83,7 @@
   "Version": "الإصدار {0}",
   "SupportedCameras": "الكاميرات المدعومة",
   "ReleaseList": "قائمة الإصدارات",
+  "WebpageLink": "رابط صفحة الويب",
   "Close": "إغلاق",
   "CameraDiagnostics": "تشخيص الكاميرا",
   "OpenPhoto": "فتح صورة أصلية",

@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "ক্যামেরার মডেল বেছে নিন",
+  "CameraModelLabel": "ক্যামেরার মডেল",
+  "UseCameraModel": "এই মডেল ব্যবহার করুন",
+  "ClearCameraModel": "নির্বাচন মুছুন",
+  "ManualSelection": "ম্যানুয়াল নির্বাচন",
+  "ManualModelHelp": "রিডিং দেখতে সংযুক্ত ক্যামেরা স্ক্যান করুন বা একটি আসল ছবি খুলুন।",
   "ScanWifi": "Wi-Fi দিয়ে স্ক্যান",
   "WifiSetup": "সামঞ্জস্যপূর্ণ ক্যামেরায় পিসির সঙ্গে পেয়ার করার মোড চালু করুন। Canon EOS-এ “Connect to EOS Utility” বেছে নিন এবং পিসিতে EOS Utility বন্ধ করুন। দুটো ডিভাইস একই নেটওয়ার্কে রাখুন অথবা পিসিকে ক্যামেরার Wi-Fi-এ যুক্ত করুন।",
   "WifiAddress": "ক্যামেরার IP ঠিকানা",
@@ -77,6 +83,7 @@
   "Version": "সংস্করণ {0}",
   "SupportedCameras": "সমর্থিত ক্যামেরা",
   "ReleaseList": "রিলিজের তালিকা",
+  "WebpageLink": "ওয়েবপেজের লিংক",
   "Close": "বন্ধ করুন",
   "CameraDiagnostics": "ক্যামেরা ডায়াগনস্টিকস",
   "OpenPhoto": "মূল ছবি খুলুন",

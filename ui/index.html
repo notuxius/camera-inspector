@@ -18,10 +18,13 @@
         <button id="photo" data-tr="OpenPhoto">Open original photo</button>
         <button id="settings" data-tr="Settings">Settings</button>
       </nav>
-      <label id="picker-row" class="device-picker" hidden>
-        <span data-tr="ConnectedCameras">Connected cameras</span>
-        <select id="picker" disabled></select>
-      </label>
+      <div class="camera-controls">
+        <button id="choose-model" data-tr="ChooseCameraModel">Choose camera model</button>
+        <label id="picker-row" class="device-picker" hidden>
+          <span data-tr="ConnectedCameras">Connected cameras</span>
+          <select id="picker" disabled></select>
+        </label>
+      </div>
     </header>
 
     <div class="overview">
@@ -69,7 +72,7 @@
       <div id="app-list"></div>
     </section>
 
-    <section class="card guidance">
+    <section class="card guidance" id="guidance">
       <h2 id="help-title"></h2>
       <p class="muted" id="help"></p>
       <form id="manual-form" class="manual" hidden>
@@ -82,12 +85,25 @@
     </section>
   </main>
 
+  <dialog id="model-dialog" aria-labelledby="model-title">
+    <form method="dialog" id="model-form">
+      <h2 id="model-title" data-tr="ChooseCameraModel">Choose camera model</h2>
+      <label><span data-tr="Manufacturer">Manufacturer</span><select id="choose-maker" autofocus></select></label>
+      <label><span data-tr="CameraModelLabel">Camera model</span><select id="model-picker" disabled></select></label>
+      <div class="dialog-buttons">
+        <button type="button" id="clear-model" data-tr="ClearCameraModel" hidden>Clear selection</button>
+        <button type="button" id="close-model" data-tr="Close">Close</button>
+        <button type="submit" id="use-model" class="primary" data-tr="UseCameraModel" disabled>Use model</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="wifi-dialog" aria-labelledby="wifi-title">
     <section>
       <h2 id="wifi-title" data-tr="ScanWifi">Scan over Wi-Fi</h2>
       <p class="muted" data-tr="WifiSetup"></p>
       <div class="wifi-discover">
-        <label><span data-tr="WifiFound">Discovered cameras</span><select id="addresses" disabled></select></label>
+        <label><span data-tr="WifiFound">Discovered cameras</span><select id="addresses" dir="ltr" disabled></select></label>
         <button id="discover" data-tr="WifiFind">Find cameras</button>
       </div>
       <form id="wifi-form">

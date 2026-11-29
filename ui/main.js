@@ -1,5 +1,6 @@
 
 import { cameraPhotoFormat, companions, live, lowerBound, parseManualCount, rating, usage, validAddress } from "./camera.js";
+import { cameraModels } from "./catalog.js";
 
 const invoke = window.__TAURI__.core.invoke;
 const el = id => document.getElementById(id);
@@ -10,7 +11,7 @@ const percent = (value, digits = 0) => new Intl.NumberFormat(locale, { style: "p
 const swatches = { Low: "success", Elevated: "warning", High: "error" };
 const success = new Set(["UsbConnected", "WifiConnected", "PhotoOpened"]);
 const failure = new Set(["CameraDisconnected", "OpenFailed", "ScanFailed", "PhotoOpenFailed"]);
-const connectionStatuses = ["NoCameraDetected", "Scanning", "UsbCameraNotFound", "ReadingCamera", "OpeningPhoto", ...success, ...failure];
+const connectionStatuses = ["NoCameraDetected", "ManualSelection", "Scanning", "UsbCameraNotFound", "ReadingCamera", "OpeningPhoto", ...success, ...failure];
 const languages = {
   ar: ["العربية", "ar-SA"], bn: ["বাংলা", "bn-BD"], zh: ["简体中文", "zh-CN"], arz: ["العربية المصرية", "ar-EG"],
   en: ["English", "en-US"], fr: ["Français", "fr-FR"], de: ["Deutsch", "de-DE"], hi: ["हिन्दी", "hi-IN"],
@@ -93,7 +94,7 @@ async function fitConnectionBar() {
   const measure = dashboard.querySelector(".connection").cloneNode(true);
   measure.classList.add("connection-measure");
   measure.inert = true;
-  measure.querySelector(".device-picker").remove();
+  measure.querySelector(".camera-controls").remove();
   for (const item of measure.querySelectorAll("[id]")) item.removeAttribute("id");
   dashboard.append(measure);
   const label = measure.querySelector(".status-message");
@@ -117,8 +118,10 @@ function showStatus() {
   const state = success.has(status) ? "success" : failure.has(status) ? "error" : "muted";
   const activeError = report?.reading.deviceErrorCode > 0;
   body.setProperty("--state-color", "var(--" + state + ")");
-  const camera = state === "success" ? (activeError ? "medium" : "low") : state === "error" ? "high" : "muted";
-  body.setProperty("--camera-color", "var(--" + camera + ")");
+  if (status !== "Scanning" && status !== "ReadingCamera") {
+    const camera = state === "success" ? (activeError ? "medium" : "low") : state === "error" ? "high" : "muted";
+    body.setProperty("--camera-color", "var(--" + camera + ")");
+  }
 }
 
 function setStatus(key) {
@@ -141,6 +144,7 @@ function showReadingValue(id, value, missing, direction = "ltr") {
 function render() {
   const reading = report?.reading;
   const isLive = live(reading);
+  const isManualModel = reading?.source === "Manual";
   const missing = isLive ? t("ReadingNotRead") : null;
   const durability = rating(reading);
   const max = durability?.[0];
@@ -158,7 +162,8 @@ function render() {
     showReadingValue(key, value && value !== "—" ? value : null, missing, key === "maker" ? "" : "ltr");
   }
   showReadingValue("battery", battery, missing, batteryLow ? "" : "ltr");
-  text("source", !reading ? "—" : manual !== null ? t("ManualCount") : reading.source === "Wifi" ? "Wi-Fi" : reading.source.toUpperCase());
+  text("source", !reading ? "—" : manual !== null ? t("ManualCount")
+    : isManualModel ? t("ManualSelection") : reading.source === "Wifi" ? "Wi-Fi" : reading.source.toUpperCase());
   visible("rating-row", Boolean(durability));
   if (durability) {
     const reference = new URL(durability[1]);
@@ -174,8 +179,9 @@ function render() {
   el("zone").parentElement.style.setProperty("--zone-color", "var(--" + (swatches[zone] ?? "muted") + ")");
   el("marker").style.setProperty("--ratio", Math.min(100, (score?.ratio ?? 0) * 100) + "%");
   visible("marker", Boolean(score));
-  let note = t(score ? "UsageBenchmark" : !reading ? "UsageComparison" : count?.kind === "Unspecified" ? "UsageUnspecified"
-    : count?.kind === "Image" ? "UsageImageCount" : !count ? isLive ? "NoUsbCount" : "PhotoCountUnavailable" : "UsageNeedsRating");
+  let note = t(score ? "UsageBenchmark" : !reading || (isManualModel && !count) ? "UsageComparison"
+    : count?.kind === "Unspecified" ? "UsageUnspecified" : count?.kind === "Image" ? "UsageImageCount"
+    : !count ? isLive ? "NoUsbCount" : "PhotoCountUnavailable" : "UsageNeedsRating");
   if (count?.isUpperBound && count.value > 0) {
     note = t("CountRange", lowerBound(count), count.value);
     if (!max) note += " " + t("UsageNeedsRating");
@@ -190,18 +196,23 @@ function render() {
   const fuji = reading?.maker.toLowerCase().startsWith("fujifilm");
   const exact = reading?.count?.kind === "Mechanical" && (!reading.count.isUpperBound || reading.count.value === 0);
   const allowManual = Boolean((max || fuji) && !exact);
-  const photoFormat = isLive && !reading.count ? cameraPhotoFormat(reading) : null;
+  const photoFormat = reading?.source === "Usb" && !reading.count ? cameraPhotoFormat(reading) : null;
   visible("manual-form", allowManual);
   visible("reset-count", manual !== null);
-  text("help-title", t(!reading ? "ConnectTitle" : allowManual && (!photoFormat || mobile?.mechanical) ? "ManualTitle" : "RefreshTitle"));
+  const helpTitle = !reading ? "ConnectTitle" : allowManual && (!photoFormat || mobile?.mechanical) ? "ManualTitle"
+    : isManualModel ? "CameraModelLabel" : null;
+  text("help-title", helpTitle ? t(helpTitle) : "");
+  visible("help-title", Boolean(helpTitle));
   let help;
   if (helpOverride) help = t(...helpOverride);
   else if (!reading) help = t("ConnectHelp", t("Scan"), t("OpenPhoto")) + " " + t("PhotoFormatsHelp");
   else if (allowManual && mobile?.mechanical) help = t("FujifilmManualHelp");
-  else if (reading.source === "Wifi") help = t("WifiRefresh", t("ScanWifi")) + (allowManual ? " " + t("ManualHelp") : "");
+  else if (isManualModel) help = t("ManualModelHelp") + (allowManual ? " " + t("ManualHelp") : "");
   else if (photoFormat) help = t("UsbPhotoHelp", photoFormat, t("Scan"), t("OpenPhoto")) + (allowManual ? " " + t("ManualHelp") : "");
-  else help = allowManual ? t("ManualHelp") : t("RefreshHelp", t("Scan"), t("OpenPhoto"));
+  else help = allowManual ? t("ManualHelp") : "";
   text("help", help);
+  visible("help", Boolean(help));
+  visible("guidance", Boolean(help || allowManual));
   showStatus();
 }
 
@@ -236,8 +247,9 @@ function paragraph(value, css) {
 }
 
 function renderIssues(reading, zone, displayedPercent, battery) {
-  visible("issues", Boolean(reading));
-  if (!reading) return;
+  const show = Boolean(reading && reading.source !== "Manual");
+  visible("issues", show);
+  if (!show) return;
   const list = el("issue-list");
   list.replaceChildren();
   function add(message, remedy = "", warning = false) {
@@ -299,12 +311,13 @@ function renderCompanionApps(mobile, desktop) {
     if (!mobile.compatibility && !mobile.mechanical) list.append(paragraph(t("CompanionPhotoTransfer"), "muted"));
   }
   const isMac = preferences.platform === "macOS";
+  const webpageLink = t("WebpageLink");
   for (const app of desktop) {
     const row = document.createElement("div");
     row.className = "app-row";
     row.append(paragraph(app.name));
     if (!isMac) appendLink(row, "Windows", app.windows, app.name + " — Windows");
-    appendLink(row, app.macOS, app.macOS, app.macOS + " — " + app.name + " (macOS)");
+    appendLink(row, webpageLink, app.macOS, `${webpageLink} — ${app.name} (macOS)`);
     if (isMac && !app.macOS) row.append(paragraph(t("CompanionPlatformOnly", "Windows"), "muted"));
     list.append(row);
   }
@@ -326,7 +339,7 @@ function applyReport(next, key) {
 
 function setBusy(value) {
   busy = value;
-  for (const id of ["scan", "wifi", "photo"]) el(id).disabled = value;
+  for (const id of ["scan", "wifi", "photo", "choose-model"]) el(id).disabled = value;
   setSelectBusy(el("picker"), value);
 }
 
@@ -339,10 +352,62 @@ function renderPicker() {
   el("picker").value = activeDevice;
 }
 
+const modelDialog = el("model-dialog");
+const makerPicker = el("choose-maker");
+const modelPicker = el("model-picker");
+
+function showModelChoices(model = "") {
+  const names = cameraModels[makerPicker.value] ?? [];
+  setupSelect(modelPicker, names.length ? [["", "—"], ...names.map(name => [name, name])] : []);
+  modelPicker.value = model;
+  el("use-model").disabled = !modelPicker.value;
+}
+
+el("choose-model").addEventListener("click", () => {
+  if (busy) return;
+  const current = report?.reading.source === "Manual" ? report.reading : null;
+  const makers = Object.keys(cameraModels);
+  setupSelect(makerPicker, [["", "—"], ...makers.map(maker => [maker, maker])]);
+  makerPicker.value = current?.maker ?? "";
+  showModelChoices(current ? current.model.slice(current.maker.length + 1) : "");
+  visible("clear-model", Boolean(current));
+  modelDialog.showModal();
+});
+
+makerPicker.addEventListener("change", () => showModelChoices());
+modelPicker.addEventListener("change", () => { el("use-model").disabled = !modelPicker.value; });
+el("close-model").addEventListener("click", () => modelDialog.close());
+el("clear-model").addEventListener("click", () => {
+  modelDialog.close();
+  applyReport(null, "NoCameraDetected");
+});
+
+el("model-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const maker = makerPicker.value;
+  if (!modelPicker.value) return;
+  const model = maker + " " + modelPicker.value;
+  modelDialog.close();
+  if (report?.reading.source === "Manual" && report.reading.model === model) return;
+  activeDevice = "";
+  renderPicker();
+  applyReport({ reading: { maker, model, source: "Manual" } }, "ManualSelection");
+});
+
+function finishUsbWithoutReading(key, help = null) {
+  if (report?.reading.source !== "Manual") {
+    report = null;
+    resetManual();
+  }
+  status = key;
+  helpOverride = help;
+  render();
+}
+
 async function readDevice(id) {
   activeDevice = id;
   renderPicker();
-  applyReport(null, "ReadingCamera");
+  setStatus("ReadingCamera");
   try {
     applyReport(await invoke("read_usb", { id }), "UsbConnected");
   } catch (error) {
@@ -350,35 +415,38 @@ async function readDevice(id) {
       devices = devices.filter(device => device.id !== id);
       activeDevice = "";
       renderPicker();
-      setStatus("CameraDisconnected");
+      finishUsbWithoutReading("CameraDisconnected");
     } else {
-      helpOverride = ["OpenFailedHelp"];
-      setStatus("OpenFailed");
-      render();
+      finishUsbWithoutReading("OpenFailed", ["OpenFailedHelp"]);
     }
   }
 }
 
 el("scan").addEventListener("click", async () => {
   if (busy) return;
-  setBusy(true);
   const previous = activeDevice;
-  devices = [];
-  activeDevice = "";
-  renderPicker();
-  applyReport(null, "Scanning");
+  busy = true;
+  setSelectBusy(el("picker"), true);
+  const progress = setTimeout(() => {
+    setBusy(true);
+    if (status !== "ReadingCamera") setStatus("Scanning");
+  }, 500);
   try {
     devices = await invoke("scan_usb");
     if (devices.length) {
       await readDevice((devices.find(device => device.id === previous) ?? devices[0]).id);
     } else {
-      setStatus("UsbCameraNotFound");
+      activeDevice = "";
+      renderPicker();
+      finishUsbWithoutReading("UsbCameraNotFound");
     }
   } catch {
-    helpOverride = [preferences.platform === "Windows" ? "ScanFailedHelp" : "OpenFailedHelp"];
-    setStatus("ScanFailed");
-    render();
+    devices = [];
+    activeDevice = "";
+    renderPicker();
+    finishUsbWithoutReading("ScanFailed", [preferences.platform === "Windows" ? "ScanFailedHelp" : "OpenFailedHelp"]);
   } finally {
+    clearTimeout(progress);
     setBusy(false);
   }
 });
@@ -493,6 +561,7 @@ wifiDialog.addEventListener("close", async () => {
   if (wifiDialog.open) return;
   clearInterval(wifiRefreshTimer);
   if (wifiBusy || wifiScan) {
+    setBusy(true);
     wifiCancellation = invoke("cancel_wifi").catch(console.error);
     await wifiCancellation;
     wifiCancellation = undefined;
@@ -504,19 +573,20 @@ async function discoverWifi(showProgress = false) {
   if (showProgress) setWifiStatus("WifiSearching", true);
   if (wifiScan) return;
 
-  setBusy(true);
   try {
     wifiScan = invoke("scan_wifi");
-    const addresses = await wifiScan;
+    const cameras = await wifiScan;
     if (!wifiDialog.open || wifiBusy) return;
 
     const picker = el("addresses");
-    if (addresses.length !== picker.options.length || addresses.some((address, index) => address !== picker.options[index].value)) {
-      setupSelect(picker, addresses.map(address => [address, address]));
-      if (addresses.length && wifiOctets.every(input => !input.value)) setWifiAddress(addresses[0]);
+    const options = cameras.map(({ address, name }) => [address, name ? name + " (" + address + ")" : address]);
+    if (options.length !== picker.options.length || options.some(([value, label], index) =>
+      value !== picker.options[index].value || label !== picker.options[index].textContent)) {
+      setupSelect(picker, options);
+      if (options.length && wifiOctets.every(input => !input.value)) setWifiAddress(options[0][0]);
       picker.value = wifiOctets.map(input => input.value).join(".");
     }
-    if (wifiDiscoveryFeedback) setWifiStatus(addresses.length ? "" : "WifiNone", true);
+    if (wifiDiscoveryFeedback) setWifiStatus(cameras.length ? "" : "WifiNone", true);
   } catch (error) {
     if (wifiDialog.open && !wifiBusy && wifiDiscoveryFeedback && !error?.cancelled) setWifiStatus("WifiFailed", true);
   } finally {

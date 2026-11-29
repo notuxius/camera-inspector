@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "Elegir modelo de cámara",
+  "CameraModelLabel": "Modelo de cámara",
+  "UseCameraModel": "Usar modelo",
+  "ClearCameraModel": "Borrar selección",
+  "ManualSelection": "Selección manual",
+  "ManualModelHelp": "Busca una cámara conectada o abre una foto original para cargar una lectura.",
   "ScanWifi": "Escanear por Wi-Fi",
   "WifiSetup": "Activa el modo de emparejamiento con el PC en una cámara compatible. En Canon EOS, elige «Conectar con EOS Utility» y cierra EOS Utility en el PC. Conecta los dos equipos a la misma red o el PC al Wi-Fi de la cámara.",
   "WifiAddress": "Dirección IP de la cámara",
@@ -77,6 +83,7 @@
   "Version": "Versión {0}",
   "SupportedCameras": "Cámaras compatibles",
   "ReleaseList": "Lista de versiones",
+  "WebpageLink": "Enlace a la página web",
   "Close": "Cerrar",
   "CameraDiagnostics": "Diagnóstico de cámara",
   "OpenPhoto": "Abrir foto original",

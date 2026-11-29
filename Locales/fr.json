@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "Choisir un modèle d’appareil",
+  "CameraModelLabel": "Modèle d’appareil",
+  "UseCameraModel": "Utiliser ce modèle",
+  "ClearCameraModel": "Effacer la sélection",
+  "ManualSelection": "Sélection manuelle",
+  "ManualModelHelp": "Recherchez un appareil connecté ou ouvrez une photo originale pour charger un relevé.",
   "ScanWifi": "Scanner en Wi-Fi",
   "WifiSetup": "Sur un appareil compatible, activez le jumelage avec un ordinateur. Sur un Canon EOS, choisissez « Connexion à EOS Utility » et fermez EOS Utility sur le PC. Rejoignez le même réseau ou connectez le PC au Wi-Fi de l’appareil.",
   "WifiAddress": "Adresse IP de l’appareil",
@@ -77,6 +83,7 @@
   "Version": "Version {0}",
   "SupportedCameras": "Appareils compatibles",
   "ReleaseList": "Liste des versions",
+  "WebpageLink": "Lien vers la page web",
   "Close": "Fermer",
   "CameraDiagnostics": "Diagnostic de l’appareil",
   "OpenPhoto": "Ouvrir une photo originale",

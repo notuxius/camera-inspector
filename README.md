@@ -19,7 +19,7 @@ The [v0.9.0 standalone Windows build](https://github.com/notuxius/camera-inspect
 
 ## Use the app
 
-Select **Open original photo** and choose a recent, unedited Nikon NEF or JPEG, Fujifilm RAF, Sony ARW or JPEG, or Pentax PEF or DNG. The reading comes from metadata saved when the picture was taken. To read camera details over USB, follow these steps.
+Select **Open original photo** and choose a recent, unedited Nikon NEF or JPEG, Fujifilm RAF, Sony ARW or JPEG, or Pentax PEF or DNG. The reading comes from metadata saved when the picture was taken. To read camera details over USB, follow these steps. See the [USB connection guide](docs/connect-usb.md) for model-specific menus and troubleshooting.
 
 1. Connect the camera to your computer with a USB data cable and switch it on.
 2. If the camera asks for a USB mode, choose photo import, remote control, or PC connection.
@@ -31,13 +31,17 @@ On the Fujifilm X-E5, select **USB CARD READER** under **Network/USB Setting** �
 
 ### Scan over Wi-Fi
 
+See the [Wi-Fi connection guide](docs/connect-wifi.md) for Canon pairing, manual IP entry, and troubleshooting.
+
 1. On a compatible Canon EOS camera, open **Connect to EOS Utility** and start pairing or reconnect to the saved Camera Inspector connection. Close EOS Utility on the computer.
 2. Join the same local network on both devices, or connect the computer to the camera’s Wi-Fi network.
 3. In Camera Inspector, select **Scan over Wi-Fi**. Pick the discovered camera address or enter its IPv4 address, then select **Connect**. Confirm pairing on the camera if prompted. [Canon EOS R8 pairing guide](https://cam.start.canon/en/C013/manual/html/UG-07_Network_0050.html)
 
-Automatic discovery refreshes while the Wi-Fi dialog is open and accepts Canon EOS pairing announcements and scan replies. Direct IPv4 entry uses standard PTP/IP on port 15740 and can read basic metadata from other cameras that expose this protocol. Battery, Canon shutter count, and Canon error status depend on what the camera returns in that wireless mode. The USB diagnostic monitor and storage checks remain available through a USB scan. See the [Wi-Fi scanning models](#wi-fi-scanning-models) for specific models and their validation status. [Canon pairing and PTP/IP packet trace](https://julianschroden.com/post/2023-05-10-pairing-and-initializing-a-ptp-ip-connection-with-a-canon-eos-camera/)
+Automatic discovery refreshes while the Wi-Fi dialog is open and accepts Canon EOS pairing announcements and scan replies. It shows the camera name beside the address when the camera provides one. Direct IPv4 entry uses standard PTP/IP on port 15740 and can read basic metadata from other cameras that expose this protocol. Battery, Canon shutter count, and Canon error status depend on what the camera returns in that wireless mode. The USB diagnostic monitor and storage checks remain available through a USB scan. See the [Wi-Fi scanning models](#wi-fi-scanning-models) for specific models and their validation status. [Canon pairing and PTP/IP packet trace](https://julianschroden.com/post/2023-05-10-pairing-and-initializing-a-ptp-ip-connection-with-a-canon-eos-camera/)
 
 ### Dashboard
+
+Select **Choose camera model** to see the supported model's durability rating and companion apps without connecting a camera. Enter a verified mechanical shutter count where supported. A successful scan or photo import replaces the selection. To clear it, reopen the picker and select **Clear selection**.
 
 The **Language** and **Theme** settings both default to **System**. Camera Inspector follows the system display language and app color settings, using English if the display language is unavailable. You can also choose a specific language or select **Light** or **Dark** and Camera Inspector will remember your choices. The **About** section in Settings shows the installed version and links to supported cameras and the release list.
 
@@ -57,7 +61,7 @@ On bodies and USB modes that expose vendor status, the app also reads Nikon’s 
 
 The dashboard shows a suggested next step under each reported issue. It asks you to confirm a possible Canon match on the camera display and to save the displayed message for support if an unknown error returns. Storage troubleshooting includes a backup step before deleting files or formatting media. [Canon EOS troubleshooting](https://asia.canon/en/support/8201509200) · [Fujifilm warning messages](https://app.fujifilm-dsc.com/en/manual/x-t5/technical_notes/warning_messages/) · [Sony warning messages](https://helpguide.sony.net/ilc/2320/v1/en/contents/t11_messages.html)
 
-**Companion apps** appears when a live scan or original photo identifies a camera with a known app. The dashboard shows each macOS companion app’s clickable URL beside its name. On Windows, a **Windows** link also appears where available. On macOS, the dashboard labels Windows-only apps. The download pages list OS and firmware requirements. Mobile apps have App Store and Google Play links where available. If the phone app depends on firmware that Camera Inspector cannot verify, select **Check app compatibility**.
+**Companion apps** appears when a live scan, original photo, or manual selection identifies a camera with a known app. The dashboard shows a **Webpage link** beside each macOS companion app. On Windows, a **Windows** link also appears where available. On macOS, the dashboard labels Windows-only apps. The download pages list OS and firmware requirements. Mobile apps have App Store and Google Play links where available. If the phone app depends on firmware that Camera Inspector cannot verify, select **Check app compatibility**.
 
 For the Fujifilm X-E5, install **FUJIFILM XApp** from the dashboard links, pair the camera, and look for **Number of shutter movements** under **Equipment Status**. Enter that value in Camera Inspector and select **Apply count**. The dashboard labels it **Manual count** and shows the mechanical reading even without a durability rating. Select **Reset** to restore the USB or RAF reading. [Fujifilm’s explanation of the XApp counters](https://digitalcamera-support-en.fujifilm.com/digitalcameraengpcdetail?aid=000004895)
 

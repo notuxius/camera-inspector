@@ -1,4 +1,10 @@
 {
+  "ChooseCameraModel": "Choose camera model",
+  "CameraModelLabel": "Camera model",
+  "UseCameraModel": "Use dis model",
+  "ClearCameraModel": "Clear wetin you choose",
+  "ManualSelection": "Manual choice",
+  "ManualModelHelp": "Scan camera wey you connect or open original photo to load di reading.",
   "ScanWifi": "Scan with Wi-Fi",
   "WifiSetup": "For camera wey fit connect, start di mode wey dey pair am with PC. For Canon EOS, choose “Connect to EOS Utility” and close EOS Utility for di PC. Put di two device for di same network or connect di PC to di camera Wi-Fi.",
   "WifiAddress": "Camera IP address",
@@ -77,6 +83,7 @@
   "Version": "Version {0}",
   "SupportedCameras": "Cameras wey di app support",
   "ReleaseList": "List of di releases",
+  "WebpageLink": "Link to di webpage",
   "Close": "Close",
   "CameraDiagnostics": "Check camera",
   "OpenPhoto": "Open original foto",

@@ -3,10 +3,12 @@ use crate::camera::{invalid, Reading, Source};
 use crate::canon::{model_key, read_eos};
 use crate::ptp::{le16, le32, le64, DeviceInfo, Direction, Reply, Transport, GET_DEVICE_INFO, GET_PROPERTY, MAX_DATA, OK};
 use socket2::{Domain, Protocol, Socket, Type};
-use std::collections::BTreeSet;
+use reqwest::{blocking::Client, redirect::Policy, Url};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, atomic::{AtomicBool, Ordering}};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -21,7 +23,13 @@ pub fn parse_address(text: &str) -> Option<Ipv4Addr> {
     (1..224).contains(&ip.octets()[0]).then_some(ip)
 }
 
-pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<Ipv4Addr>> {
+#[derive(Serialize)]
+pub struct DiscoveredCamera {
+    pub address: Ipv4Addr,
+    pub name: Option<String>,
+}
+
+pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<DiscoveredCamera>> {
     check_cancel(cancel)?;
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
     // A local SSDP service can already own the multicast port.
@@ -32,7 +40,7 @@ pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<Ipv4Addr>> {
     socket.send_to(request.as_bytes(), SSDP_GROUP)?;
     socket.set_nonblocking(true)?;
     let deadline = Instant::now() + Duration::from_secs(2);
-    let mut addresses = BTreeSet::new();
+    let mut addresses = BTreeMap::new();
     let mut bytes = [0; 4097];
     while addresses.len() < 16 && Instant::now() < deadline {
         check_cancel(cancel)?;
@@ -45,7 +53,17 @@ pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<Ipv4Addr>> {
         }
     }
     check_cancel(cancel)?;
-    Ok(addresses.into_iter().collect())
+    let cameras = thread::scope(|scope| {
+        let lookups: Vec<_> = addresses.into_iter().map(|(address, url)| {
+            (address, url.map(|url| scope.spawn(move || read_discovery_name(url, cancel))))
+        }).collect();
+        lookups.into_iter().map(|(address, lookup)| DiscoveredCamera {
+            address,
+            name: lookup.and_then(|task| task.join().ok().flatten()),
+        }).collect()
+    });
+    check_cancel(cancel)?;
+    Ok(cameras)
 }
 
 fn listen_for_announcements() -> io::Result<UdpSocket> {
@@ -57,13 +75,16 @@ fn listen_for_announcements() -> io::Result<UdpSocket> {
     Ok(socket.into())
 }
 
-fn receive_discovery(socket: &UdpSocket, bytes: &mut [u8], addresses: &mut BTreeSet<Ipv4Addr>) -> io::Result<bool> {
+fn receive_discovery(socket: &UdpSocket, bytes: &mut [u8], addresses: &mut BTreeMap<Ipv4Addr, Option<Url>>) -> io::Result<bool> {
     match socket.recv_from(bytes) {
         Ok((size, sender)) => {
             if let SocketAddr::V4(sender) = sender
-                && is_discovery_message(&bytes[..size])
+                && let Some((address, description)) = discovery_message(&bytes[..size], *sender.ip())
             {
-                addresses.insert(*sender.ip());
+                let previous = addresses.entry(address).or_default();
+                if previous.is_none() {
+                    *previous = description;
+                }
             }
             Ok(true)
         }
@@ -72,25 +93,86 @@ fn receive_discovery(socket: &UdpSocket, bytes: &mut [u8], addresses: &mut BTree
     }
 }
 
-fn is_discovery_message(message: &[u8]) -> bool {
+fn discovery_message(message: &[u8], sender: Ipv4Addr) -> Option<(Ipv4Addr, Option<Url>)> {
     if message.len() > 4096 {
-        return false;
+        return None;
     }
-    let Ok(message) = std::str::from_utf8(message) else { return false };
-    let mut lines = message.split("\r\n");
-    let start = lines.next().unwrap_or_default();
-    let has_header = |name, expected| {
-        lines.clone().take_while(|line| !line.is_empty()).any(|line| {
-            line.split_once(':').is_some_and(|(header, value)| {
-                header.eq_ignore_ascii_case(name) && value.trim().eq_ignore_ascii_case(expected)
-            })
-        })
+    let mut lines = std::str::from_utf8(message).ok()?.split("\r\n");
+    let start = lines.next()?;
+    let header = |name: &str| {
+        lines.clone().take_while(|line| !line.is_empty()).filter_map(|line| line.split_once(':'))
+            .find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.trim())
     };
-    if start.to_ascii_uppercase().starts_with("HTTP/1.1 200 ") {
-        return has_header("ST", EOS_SERVICE);
+    let matches = |name, expected| header(name).is_some_and(|value| value.eq_ignore_ascii_case(expected));
+    let is_camera = if start.to_ascii_uppercase().starts_with("HTTP/1.1 200 ") {
+        matches("ST", EOS_SERVICE)
+    } else {
+        start.eq_ignore_ascii_case("NOTIFY * HTTP/1.1") &&
+            matches("NT", EOS_SERVICE) && matches("NTS", "ssdp:alive")
+    };
+    if !is_camera {
+        return None;
     }
-    start.eq_ignore_ascii_case("NOTIFY * HTTP/1.1") &&
-        has_header("NT", EOS_SERVICE) && has_header("NTS", "ssdp:alive")
+
+    // Fetch descriptions only from the camera that sent the discovery message.
+    let description = header("LOCATION").and_then(|location| Url::parse(location).ok()).filter(|url| {
+        !sender.is_loopback() && (1..224).contains(&sender.octets()[0]) && url.scheme() == "http"
+            && url.username().is_empty() && url.password().is_none()
+            && url.host_str().and_then(|host| host.parse().ok()) == Some(sender)
+    });
+    Some((sender, description))
+}
+
+const DESCRIPTION_TIMEOUT: Duration = Duration::from_secs(2);
+const MAX_DESCRIPTION: usize = 64 * 1024;
+
+fn read_discovery_name(url: Url, cancel: &AtomicBool) -> Option<String> {
+    static CLIENT: LazyLock<Option<Client>> = LazyLock::new(|| {
+        Client::builder().no_proxy().redirect(Policy::none()).timeout(DESCRIPTION_TIMEOUT).build().ok()
+    });
+
+    check_cancel(cancel).ok()?;
+    let deadline = Instant::now() + DESCRIPTION_TIMEOUT;
+    let mut response = CLIENT.as_ref()?.get(url).send().ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+
+    let mut body = Vec::new();
+    let mut buffer = [0; 4096];
+    loop {
+        check_cancel(cancel).ok()?;
+        if Instant::now() >= deadline {
+            return None;
+        }
+        let count = response.read(&mut buffer).ok()?;
+        if count == 0 {
+            return description_name(&body);
+        }
+        body.extend_from_slice(&buffer[..count]);
+        if body.len() > MAX_DESCRIPTION {
+            return None;
+        }
+    }
+}
+
+fn description_name(body: &[u8]) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Description { device: Device }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Device {
+        friendly_name: Option<String>,
+        model_name: Option<String>,
+    }
+
+    let Description { device } = quick_xml::de::from_reader(body).ok()?;
+    [device.friendly_name, device.model_name].into_iter().flatten().find_map(|name| {
+        let filtered: String = name.chars().filter(|character| !character.is_control()).collect();
+        let name = filtered.trim();
+        (!name.is_empty()).then(|| name.chars().take(120).collect())
+    })
 }
 
 pub fn read(endpoint: SocketAddr, client_id: Uuid, cancel: &AtomicBool) -> io::Result<Reading> {
@@ -347,19 +429,38 @@ mod tests {
 
     #[test]
     fn discovers_only_eos_pairing_and_validates_ip() {
-        assert!(is_discovery_message(format!("HTTP/1.1 200 OK\r\nST: {EOS_SERVICE}\r\n\r\n").as_bytes()));
-        assert!(!is_discovery_message(b"HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n\r\n"));
+        let address = Ipv4Addr::new(192, 168, 1, 42);
+        let reply = |url| format!("HTTP/1.1 200 OK\r\nST: {EOS_SERVICE}\r\nLOCATION: {url}\r\n\r\n");
+        let accepted = reply("http://192.168.1.42:49152/description.xml");
+        assert!(discovery_message(accepted.as_bytes(), address).unwrap().1.is_some());
+        for url in ["http://192.168.1.1/device.xml", "https://192.168.1.42/device.xml",
+            "http://user@192.168.1.42/device.xml", "http://camera.local/device.xml"] {
+            assert_eq!(discovery_message(reply(url).as_bytes(), address), Some((address, None)));
+        }
+        assert!(discovery_message(b"HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\n\r\n", address).is_none());
         assert!(parse_address(" 192.168.1.42 ").is_some());
         assert!(parse_address("192.168.1.42:15740").is_none());
         assert!(parse_address("239.255.255.250").is_none());
     }
 
     #[test]
+    fn uses_description_name_and_falls_back_to_the_model() {
+        let xml = br#"<root xmlns="urn:schemas-upnp-org:device-1-0"><device>
+            <friendlyName> Studio &amp; EOS </friendlyName><modelName>EOS R8</modelName>
+            </device></root>"#;
+        assert_eq!(description_name(xml).as_deref(), Some("Studio & EOS"));
+        let fallback = br#"<root><device><friendlyName> </friendlyName><modelName>EOS R8</modelName></device></root>"#;
+        assert_eq!(description_name(fallback).as_deref(), Some("EOS R8"));
+        assert_eq!(description_name(b"<root><device>"), None);
+    }
+
+    #[test]
     fn discovers_live_eos_announcements_only() {
         let announcement = |service, state| format!("NOTIFY * HTTP/1.1\r\nNT: {service}\r\nNTS: {state}\r\n\r\n");
-        assert!(is_discovery_message(announcement(EOS_SERVICE, "ssdp:alive").as_bytes()));
-        assert!(!is_discovery_message(announcement(EOS_SERVICE, "ssdp:byebye").as_bytes()));
-        assert!(!is_discovery_message(announcement("upnp:rootdevice", "ssdp:alive").as_bytes()));
+        let address = Ipv4Addr::new(192, 168, 1, 42);
+        assert!(discovery_message(announcement(EOS_SERVICE, "ssdp:alive").as_bytes(), address).is_some());
+        assert!(discovery_message(announcement(EOS_SERVICE, "ssdp:byebye").as_bytes(), address).is_none());
+        assert!(discovery_message(announcement("upnp:rootdevice", "ssdp:alive").as_bytes(), address).is_none());
     }
 
     #[test]
