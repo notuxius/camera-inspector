@@ -194,6 +194,24 @@ jobs:
           $app = Start-Process -FilePath $binary -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
           if (!$app.WaitForExit(30000)) { $app.Kill(); throw 'Desktop app did not load.' }
           if ($app.ExitCode -ne 0) { throw "Desktop app exited with $($app.ExitCode)." }
+          $primary = Start-Process -FilePath $binary -WindowStyle Hidden -PassThru
+          $duplicate = $null
+          try {
+            if (!$primary.WaitForInputIdle(30000) -or $primary.HasExited) {
+              throw 'The first instance did not finish starting.'
+            }
+            $duplicate = Start-Process -FilePath $binary -WindowStyle Hidden -PassThru
+            if (!$duplicate.WaitForExit(15000) -or $duplicate.ExitCode -ne 0 -or $primary.HasExited) {
+              throw 'A repeat launch did not exit cleanly with the original instance still running.'
+            }
+          } finally {
+            foreach ($instance in @($duplicate, $primary)) {
+              if ($instance -and !$instance.HasExited) {
+                $instance.Kill()
+                if (!$instance.WaitForExit(10000)) { throw 'Camera Inspector did not stop after the smoke test.' }
+              }
+            }
+          }
           foreach ($case in ($resetCases + @{ Options = '/S /DELETEAPPDATA'; ResetSettings = $true; ResetWifi = $true })) {
             Invoke-Setup $packages[0].FullName "/S /D=$location"
             New-Item -ItemType Directory -Path $settings -Force | Out-Null

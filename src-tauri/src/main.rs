@@ -343,6 +343,16 @@ fn restore_window(window: &WebviewWindow, path: &Path) -> bool {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                if window.is_minimized().unwrap_or(false) {
+                    let _ = window.unminimize();
+                }
+                if window.is_visible().unwrap_or(false) {
+                    let _ = window.set_focus();
+                }
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let smoke = env::args().any(|arg| arg == "--smoke-test");
