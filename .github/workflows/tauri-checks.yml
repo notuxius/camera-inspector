@@ -123,12 +123,12 @@ jobs:
           $packages = @(Get-ChildItem src-tauri/target/release/bundle/nsis -File -Filter "*_${version}_*-setup.exe")
           if ($packages.Count -ne 1) { throw "Expected one installer for version $version." }
           $location = Join-Path $env:RUNNER_TEMP 'Camera Inspector smoke'
-          function Invoke-Installer($options) {
-            $installer = Start-Process -FilePath $packages[0].FullName -ArgumentList $options -WindowStyle Hidden -PassThru
-            if (!$installer.WaitForExit(60000)) { $installer.Kill(); throw 'Installer timed out.' }
-            if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)." }
+          function Invoke-Setup($path, $options) {
+            $process = Start-Process -FilePath $path -ArgumentList $options -WindowStyle Hidden -PassThru
+            if (!$process.WaitForExit(60000)) { $process.Kill(); throw "Setup timed out with $options." }
+            if ($process.ExitCode -ne 0) { throw "Setup exited with $($process.ExitCode) using $options." }
           }
-          Invoke-Installer "/S /D=$location"
+          Invoke-Setup $packages[0].FullName "/S /D=$location"
           $binary = Join-Path $location 'camera-inspector.exe'
           $installedHash = (Get-FileHash -LiteralPath $binary).Hash
           $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Camera Inspector'
@@ -137,29 +137,45 @@ jobs:
           $legacy = Join-Path $env:LOCALAPPDATA 'Camera Info'
           $history = Join-Path $legacy 'Shutter History/smoke.json'
           New-Item -ItemType Directory -Path $settings,(Split-Path -Parent $history) -Force | Out-Null
-          $preferences = @('language.txt','theme.txt','wifi-client.txt' | ForEach-Object {
+          $preferences = @('language.txt','theme.txt' | ForEach-Object {
             Join-Path $settings $_
             Join-Path $legacy $_
           }) + (Join-Path $settings 'window.json')
-          Set-Content -LiteralPath ($preferences + $history) -Value 'keep'
-          foreach ($options in '/S','/S /FRESH') {
+          $wifiIdentity = @((Join-Path $settings 'wifi-client.txt'), (Join-Path $legacy 'wifi-client.txt'))
+          $resetCases = @(
+            @{ Options = '/S'; ResetSettings = $false; ResetWifi = $false }
+            @{ Options = '/S /CLEARSETTINGS'; ResetSettings = $true; ResetWifi = $false }
+            @{ Options = '/S /CLEARWIFIIDENTITY'; ResetSettings = $false; ResetWifi = $true }
+            @{ Options = '/S /CLEARSETTINGS /CLEARWIFIIDENTITY'; ResetSettings = $true; ResetWifi = $true }
+          )
+          function Assert-Reset($case) {
+            $removed = @()
+            $preserved = @($history)
+            if ($case.ResetSettings) { $removed += $preferences } else { $preserved += $preferences }
+            if ($case.ResetWifi) { $removed += $wifiIdentity } else { $preserved += $wifiIdentity }
+            foreach ($path in $removed) {
+              if (Test-Path -LiteralPath $path) { throw "Setup did not reset $path with $($case.Options)." }
+            }
+            foreach ($path in $preserved) {
+              if (!(Test-Path -LiteralPath $path) -or (Get-Content -LiteralPath $path) -ne 'keep') {
+                throw "Setup changed $path with $($case.Options)."
+              }
+            }
+          }
+          foreach ($case in ($resetCases + @{ Options = '/S /FRESH'; ResetSettings = $true; ResetWifi = $true })) {
+            Set-Content -LiteralPath ($preferences + $wifiIdentity + $history) -Value 'keep'
             Set-ItemProperty -LiteralPath $registration -Name DisplayVersion -Value '0.0.0'
             Set-Content -LiteralPath $binary -Value 'old executable'
-            Invoke-Installer $options
+            Invoke-Setup $packages[0].FullName $case.Options
+            if (Get-Process -Name 'camera-inspector' -ErrorAction SilentlyContinue | Where-Object Path -eq $binary) {
+              throw "Silent setup unexpectedly launched Camera Inspector with $($case.Options)."
+            }
             if ((Get-FileHash -LiteralPath $binary).Hash -ne $installedHash -or
                 (Get-ItemProperty -LiteralPath $registration).InPlaceTestMarker -ne 'keep' -or
                 (Get-ItemProperty -LiteralPath $registration).DisplayVersion -ne $version) {
-              throw "Installer failed to update the existing installation with $options."
+              throw "Installer failed to update the existing installation with $($case.Options)."
             }
-            foreach ($preference in $preferences) {
-              if ($options -eq '/S' -and (Get-Content -LiteralPath $preference) -ne 'keep') {
-                throw "Update changed $preference."
-              }
-              if ($options -eq '/S /FRESH' -and (Test-Path -LiteralPath $preference)) {
-                throw "Fresh install did not clear $preference."
-              }
-            }
-            if ((Get-Content -LiteralPath $history) -ne 'keep') { throw 'Installer changed shutter history.' }
+            Assert-Reset $case
           }
           $notices = @{
             'LICENSE.txt' = 'LICENSE'
@@ -178,6 +194,16 @@ jobs:
           $app = Start-Process -FilePath $binary -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
           if (!$app.WaitForExit(30000)) { $app.Kill(); throw 'Desktop app did not load.' }
           if ($app.ExitCode -ne 0) { throw "Desktop app exited with $($app.ExitCode)." }
+          foreach ($case in ($resetCases + @{ Options = '/S /DELETEAPPDATA'; ResetSettings = $true; ResetWifi = $true })) {
+            Invoke-Setup $packages[0].FullName "/S /D=$location"
+            New-Item -ItemType Directory -Path $settings -Force | Out-Null
+            Set-Content -LiteralPath ($preferences + $wifiIdentity) -Value 'keep'
+            Invoke-Setup (Join-Path $location 'uninstall.exe') "$($case.Options) _?=$location"
+            if ((Test-Path -LiteralPath $binary) -or (Test-Path -LiteralPath $registration)) {
+              throw "Uninstall failed with $($case.Options)."
+            }
+            Assert-Reset $case
+          }
           Copy-Item -LiteralPath $packages[0].FullName -Destination $env:PACKAGE_FILE
       - name: Smoke-test macOS disk image
         if: runner.os == 'macOS'

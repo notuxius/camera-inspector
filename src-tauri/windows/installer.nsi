@@ -280,11 +280,7 @@ FunctionEnd
 
 ; Uninstaller Pages
 ; 1. Confirm uninstall page
-!include "pages\uninstall-confirm.nsh"
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ConfirmShow
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
-!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive
-!insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.UninstallOptions un.UninstallOptionsLeave
 
 ; 2. Uninstalling Page
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -314,11 +310,11 @@ Function .onInit
     StrCpy $UpdateMode 1
   ${EndIf}
 
-  ${GetOptions} $CMDLINE "/FRESH" $0
-  ${IfNot} ${Errors}
-  ${AndIf} $0 == ""
-    StrCpy $FreshInstall ${BST_CHECKED}
+  !insertmacro ReadResetFlag "/FRESH" $ResetSettings
+  ${If} $ResetSettings = ${BST_CHECKED}
+    StrCpy $ResetWifiIdentity ${BST_CHECKED}
   ${EndIf}
+  !insertmacro ReadResetFlags
 
   !if "${DISPLAYLANGUAGESELECTOR}" == "true"
     !insertmacro MUI_LANGDLL_DISPLAY
@@ -391,14 +387,7 @@ Section Install
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
-  ${If} $FreshInstall = ${BST_CHECKED}
-    !insertmacro ClearSavedSettings
-    ${If} ${Errors}
-      IfSilent 0 +2
-        !insertmacro WriteErrorToConsole "Could not clear all saved settings for ${PRODUCTNAME}.$\n"
-      Abort "Could not clear all saved settings for ${PRODUCTNAME}. Close the app and try again."
-    ${EndIf}
-  ${EndIf}
+  !insertmacro ResetSelectedData
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
@@ -532,12 +521,13 @@ Function un.onInit
     StrCpy $UpdateMode 1
   ${EndIf}
 
-  ; Delete app data without user interaction (e.g. in silent or passive mode),
-  ; also pre-checks the `Delete app data` check box in interactive mode
-  ${GetOptions} $CMDLINE "/DELETEAPPDATA" $DeleteAppDataCheckboxState
-  ${IfNot} ${Errors}
-    StrCpy $DeleteAppDataCheckboxState 1
+  ; Preserve the original full cleanup flag for unattended uninstallers.
+  !insertmacro ReadResetFlag "/DELETEAPPDATA" $DeleteAppData
+  ${If} $DeleteAppData = ${BST_CHECKED}
+    StrCpy $ResetSettings ${BST_CHECKED}
+    StrCpy $ResetWifiIdentity ${BST_CHECKED}
   ${EndIf}
+  !insertmacro ReadResetFlags
 FunctionEnd
 
 {{#if deep_link_protocols}}
@@ -553,6 +543,10 @@ Section Uninstall
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+
+  ${If} $UpdateMode <> 1
+    !insertmacro ResetSelectedData
+  ${EndIf}
 
   ; Delete the app directory and its content from disk
   ; Copy main executable
@@ -638,9 +632,10 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
-  ; Delete app data if the checkbox is selected
-  ; and if not updating
-  ${If} $DeleteAppDataCheckboxState = 1
+  ; Full application-data cleanup is kept for /DELETEAPPDATA.
+  ${If} $DeleteAppData = ${BST_CHECKED}
+  ${AndIf} $ResetSettings = ${BST_CHECKED}
+  ${AndIf} $ResetWifiIdentity = ${BST_CHECKED}
   ${AndIf} $UpdateMode <> 1
     ; Clear the install location $INSTDIR from registry
     DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
@@ -652,7 +647,6 @@ Section Uninstall
     DeleteRegKey /ifempty HKCU "${MANUKEY}"
 
     SetShellVarContext current
-    !insertmacro ClearSavedSettings
     RMDir /r "$APPDATA\${BUNDLEID}"
     RMDir /r "$LOCALAPPDATA\${BUNDLEID}"
   ${EndIf}
