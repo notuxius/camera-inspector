@@ -100,7 +100,7 @@ fn eos_6d_mark_ii_wifi_skips_the_legacy_request_and_finishes_the_scan() {
 }
 
 #[test]
-fn emulates_all_twenty_five_canon_routes_at_the_ptp_boundary() {
+fn emulates_all_thirty_canon_routes_at_the_ptp_boundary() {
     for product in [0x3199, 0x319a, 0x323a, 0x3250, 0x3253, 0x326f] {
         let mut reading = camera(product);
         let mut transport = Camera::expect(vec![read(0x1015, &[LEGACY_PROPERTY], Some(301_123u32.to_le_bytes().to_vec()))]);
@@ -119,7 +119,29 @@ fn emulates_all_twenty_five_canon_routes_at_the_ptp_boundary() {
         transport.complete();
         assert_eq!(reading.count, Some(ShutterCount::live(189_052, CountKind::Mechanical, 0x1001, false)));
     }
-    for product in [0x32da, 0x32e2, 0x32ea, 0x32f1, 0x32f4, 0x32f5, 0x32f7, 0x32f8, 0x32f9,
+    for (product, alias, expected_model) in [
+        (0x3215, "Canon EOS 60D", "Canon EOS 60D"),
+        (0x3218, "Rebel T3i", "Canon EOS 600D"),
+        (0x3270, "Canon EOS Kiss X7", "Canon EOS 100D"),
+        (0x3272, "Canon EOS Rebel T5i", "Canon EOS 700D"),
+    ] {
+        let mut reading = camera(product);
+        assert_eq!(reading.model, expected_model);
+        assert_eq!(canon::model_key(alias), canon::model_key(expected_model));
+        let event = [16u32, 0xC189, LEGACY_PROPERTY, 75_555]
+            .into_iter().flat_map(u32::to_le_bytes).collect();
+        let mut transport = Camera::expect(vec![
+            read(0x1015, &[LEGACY_PROPERTY], None),
+            control(0x9114, 1, OK), control(0x9115, 1, OK),
+            read(0x9108, &[], Some(vec![])), read(0x9116, &[], Some(event)),
+            control(0x9115, 0, OK), control(0x9114, 0, OK),
+        ]);
+        canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
+        transport.complete();
+        assert_eq!(reading.count, Some(ShutterCount::live(75_555, CountKind::Mechanical, LEGACY_PROPERTY, false)));
+    }
+    assert_eq!(canon::model_key("Canon EOS Kiss M"), "EOSM50");
+    for product in [0x32d2, 0x32da, 0x32e2, 0x32ea, 0x32f1, 0x32f4, 0x32f5, 0x32f7, 0x32f8, 0x32f9,
         0x330b, 0x330c, 0x330d, 0x3312, 0x3314, 0x3323]
     {
         let mut reading = camera(product);

@@ -1,6 +1,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { cameraModels } from "../ui/catalog.js";
 import { cameraPhotoFormat, companions, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
@@ -36,6 +38,31 @@ test("keeps firmware-sensitive and platform-specific companion apps", () => {
   assert.equal(companions({ maker: "Fujifilm", model: "Fujifilm X-E5" }).mobile.mechanical, true);
   assert.ok(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "4.0", source: "Arw" }).mobile.compatibility);
   assert.equal(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "Ver. 4.0", source: "Usb" }).mobile.name, "Creators’ App");
+});
+
+test("older cameras are selectable and use model-specific ratings and companion apps", () => {
+  for (const [maker, model] of [
+    ["Canon", "EOS M50"], ["Nikon", "D90"], ["Fujifilm", "X100V"],
+    ["Sony", "α6000"], ["Olympus", "E-M10 Mark III"], ["Panasonic", "Lumix GH5"],
+  ]) assert.ok(cameraModels[maker].includes(model), model);
+  assert.equal(rating({ model: "Nikon D5300" })[0], 100000);
+  assert.equal(rating({ model: "Nikon D700" })[0], 150000);
+  assert.equal(companions({ maker: "Canon", model: "Canon EOS Kiss M" }).mobile.name, "Canon Camera Connect");
+  for (const [model, firmware] of [["X-T3", "5.00"], ["X-T4", "2.00"], ["X100V", "3.00"]]) {
+    const reading = { maker: "Fujifilm", model };
+    assert.ok(companions(reading).mobile.compatibility);
+    assert.ok(companions({ ...reading, firmware }).mobile.apple);
+  }
+});
+
+test("Dark and Slate keep their palette preference keys", () => {
+  const html = readFileSync(new URL("../ui/index.html", import.meta.url), "utf8");
+  assert.match(html, /value="Graphite"[^\n]*data-theme="Graphite"[^\n]*>Dark<\/span>/);
+  assert.match(html, /value="Dark"[^\n]*data-theme="Dark"[^\n]*>Slate<\/span>/);
+  const css = readFileSync(new URL("../ui/style.css", import.meta.url), "utf8");
+  const systemDark = css.match(/\[data-theme="System"\]\) \{([^}]+)/)[1];
+  const neutralDark = css.match(/\[data-theme="Graphite"\] \{([^}]+)/)[1];
+  assert.equal(systemDark.replace(/\s+/g, ""), neutralDark.replace(/\s+/g, ""));
 });
 
 test("direct Wi-Fi entry accepts IPv4 addresses without ports", () => {

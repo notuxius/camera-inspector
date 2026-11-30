@@ -87,12 +87,19 @@ impl Reading {
 }
 
 pub const NIKON_DSLRS: &[(u16, &str, Option<u32>)] = &[
+    (0x0421, "D90", Some(100_000)),
+    (0x0422, "D700", Some(150_000)),
+    (0x0427, "D3100", Some(100_000)),
     (0x0428, "D7000", Some(150_000)),
+    (0x0429, "D5100", Some(100_000)),
     (0x042A, "D800", Some(200_000)),
+    (0x042C, "D3200", Some(100_000)),
     (0x0430, "D7100", Some(150_000)),
+    (0x0431, "D5300", Some(100_000)),
     (0x0434, "D610", Some(150_000)),
     (0x0436, "D810", Some(200_000)),
     (0x0437, "D750", Some(150_000)),
+    (0x0438, "D5500", Some(100_000)),
     (0x0439, "D7200", Some(150_000)),
     (0x043A, "D5", Some(400_000)),
     (0x043C, "D500", Some(200_000)),
@@ -175,6 +182,7 @@ pub fn usb_maker(ids: Option<(u16, u16)>, name: &str) -> Option<&'static str> {
         Some((0x04b0, 0x0442 | 0x0443 | 0x0444 | 0x0448 | 0x044b | 0x044c |
                       0x044f | 0x0450 | 0x0451 | 0x0452 | 0x0453 | 0x0454 | 0x0455)) => Some("Nikon"),
         Some((0x054c, 0x0f50 | 0x0f56)) => Some("Sony"),
+        Some((0x04da, 0x2382)) => Some("Panasonic"),
         Some((0x25fb, 0x2123)) => Some("Ricoh"),
         Some((0x25fb, 0x018f)) => Some("Pentax"),
         _ => None,
@@ -200,6 +208,9 @@ mod tests {
         ] {
             assert_eq!(usb_maker(None, model), Some(maker), "{model}");
         }
+        assert_eq!(usb_maker(Some((0x04da, 0x2382)), "Digital Camera"), Some("Panasonic"));
+        assert_eq!(usb_maker(None, "E-M10MarkIII"), Some("Olympus"));
+        assert_eq!(nikon_usb_model(Some((0x04b0, 0x0431))).as_deref(), Some("Nikon D5300"));
         assert_eq!(usb_maker(None, "Portable music player"), None);
     }
 }

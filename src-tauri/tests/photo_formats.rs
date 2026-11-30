@@ -56,16 +56,20 @@ fn read(extension: &str, data: &[u8]) -> io::Result<Reading> {
 
 #[test]
 fn nikon_nef_and_jpeg_handle_relative_makernotes_and_electronic_bodies() {
-    for (model, wanted, kind) in [
-        ("Z5_2C", "Nikon Z 5IIC", CountKind::Mechanical),
-        ("Z 9", "Nikon Z 9", CountKind::Unspecified),
+    for (model, wanted, kind, has_mechanical_tag) in [
+        ("Z5_2C", "Nikon Z 5IIC", CountKind::Mechanical, true),
+        ("Z 9", "Nikon Z 9", CountKind::Unspecified, true),
+        ("D5300", "Nikon D5300", CountKind::Unspecified, false),
     ] {
         let mut data = photo_data("NIKON CORPORATION", &format!("NIKON {model}"), "Ver.1.23");
         data[NOTE..NOTE + 10].copy_from_slice(b"Nikon\0\x02\x10\0\0");
         let start = NOTE + 10;
         data[start..start + 8].copy_from_slice(b"MM\0\x2a\0\0\0\x08");
-        data[start + 8..start + 10].copy_from_slice(&2u16.to_be_bytes());
-        for (offset, id, value) in [(start + 10, 0x0037u16, 300u32), (start + 22, 0x00a7, 400)] {
+        let tags = [(0x00a7u16, 400u32), (0x0037, 300)];
+        let tag_count = if has_mechanical_tag { 2 } else { 1 };
+        data[start + 8..start + 10].copy_from_slice(&(tag_count as u16).to_be_bytes());
+        for (index, (id, value)) in tags.into_iter().take(tag_count).enumerate() {
+            let offset = start + 10 + index * 12;
             data[offset..offset + 2].copy_from_slice(&id.to_be_bytes());
             data[offset + 2..offset + 4].copy_from_slice(&4u16.to_be_bytes());
             data[offset + 4..offset + 8].copy_from_slice(&1u32.to_be_bytes());
@@ -117,6 +121,24 @@ fn sony_photo_counter_requires_the_mechanical_layout() {
     assert_eq!(read("jpg", &jpeg(&with_header)).unwrap().count.unwrap().value, 667);
     data[0x200] = 1;
     assert!(read("arw", &data).unwrap().count.is_none());
+}
+
+#[test]
+fn sony_a6000_and_a7_ii_read_the_older_counter_in_raw_and_jpeg() {
+    for model in ["ILCE-6000", "ILCE-7M2"] {
+        let mut data = photo_data("SONY", model, &format!("{model} v2.00"));
+        short(&mut data, NOTE, 1);
+        tag(&mut data, NOTE + 2, 0x9050, 7, 0x50, 0x200);
+        data[0x232..0x236].copy_from_slice(&[8, 27, 64, 125]);
+        let mut jpeg_data = data.clone();
+        jpeg_data.copy_within(NOTE..NOTE + 14, NOTE + 12);
+        jpeg_data[NOTE..NOTE + 12].copy_from_slice(b"SONY DSC \0\0\0");
+        for reading in [read("arw", &data).unwrap(), read("jpg", &jpeg(&jpeg_data)).unwrap()] {
+            let count = reading.count.unwrap();
+            assert_eq!(count.value, 0x040302);
+            assert_eq!(count.kind, CountKind::Unspecified);
+        }
+    }
 }
 
 #[test]

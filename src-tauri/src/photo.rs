@@ -262,6 +262,7 @@ fn sony(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
 fn sony_count(tiff: &mut Tiff<'_>, tags: &Entries, model: &str) -> io::Result<Option<ShutterCount>> {
     const SHUTTER_COUNT_3: u32 = 0x01A0;
     let (index, kind) = match model {
+        "ILCE-6000" | "ILCE-7M2" => (0x32, CountKind::Unspecified),
         "ILCE-5100" | "ILCE-QX1" => (SHUTTER_COUNT_3, CountKind::Unspecified),
         "ILCE-6700" | "ILCE-7CM2" | "ILCE-7CR" | "ILCE-1M2" | "ILCE-7M5" | "ILCE-7RM6" | "ILME-FX2"
             => (10, CountKind::Mechanical),

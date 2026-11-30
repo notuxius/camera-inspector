@@ -29,6 +29,10 @@ pub fn model_key(model: &str) -> String {
     let key: String = model.to_uppercase().chars().filter(char::is_ascii_alphanumeric).collect();
     let key = key.strip_prefix("CANON").unwrap_or(&key);
     match key {
+        "EOSREBELSL1" | "REBELSL1" | "EOSKISSX7" => "EOS100D",
+        "EOSREBELT3I" | "REBELT3I" | "EOSKISSX5" => "EOS600D",
+        "EOSREBELT5I" | "REBELT5I" | "EOSKISSX7I" => "EOS700D",
+        "EOSKISSM" => "EOSM50",
         "EOSREBELT8I" | "EOSKISSX10I" => "EOS850D",
         "EOS6DM2" => "EOS6DMARKII",
         "EOS5RM2" | "EOSR5M2" | "EOS5RMARKII" => "EOSR5MARKII",
@@ -44,14 +48,19 @@ pub fn usb_model(ids: Option<(u16, u16)>) -> Option<String> {
     let model = match product {
         0x3199 => "5D Mark II",
         0x319A => "7D",
+        0x3215 => "60D",
+        0x3218 => "600D",
         0x323A => "5D Mark III",
         0x3250 => "6D",
         0x3253 => "70D",
         0x326F => "7D Mark II",
+        0x3270 => "100D",
+        0x3272 => "700D",
         0x3281 => "5D Mark IV",
         0x3294 => "80D",
         0x32AF => "5DS R",
         0x32CA => "6D Mark II",
+        0x32D2 => "M50",
         0x32DA => "R",
         0x32E2 => "RP",
         0x32EA => "90D",
@@ -78,9 +87,10 @@ pub fn usb_model(ids: Option<(u16, u16)>) -> Option<String> {
 
 pub fn protocol_for(model: &str) -> Protocol {
     match model_key(model).as_str() {
-        "EOS5DMARKII" | "EOS5DMARKIII" | "EOS6D" | "EOS7D" | "EOS7DMARKII" | "EOS70D" => Protocol::Legacy,
+        "EOS5DMARKII" | "EOS5DMARKIII" | "EOS6D" | "EOS7D" | "EOS7DMARKII" | "EOS70D"
+        | "EOS60D" | "EOS100D" | "EOS600D" | "EOS700D" => Protocol::Legacy,
         "EOS5DMARKIV" | "EOS5DSR" | "EOS6DMARKII" | "EOS80D" => Protocol::Monitor,
-        "EOS90D" | "EOS850D" | "EOSM50MARKII" | "EOSR" | "EOSRP" | "EOSR5" | "EOSR5MARKII" | "EOSR6"
+        "EOS90D" | "EOS850D" | "EOSM50" | "EOSM50MARKII" | "EOSR" | "EOSRP" | "EOSR5" | "EOSR5MARKII" | "EOSR6"
         | "EOSR6MARKII" | "EOSR6MARKIII" | "EOSR7" | "EOSR8" | "EOSR10" | "EOSR50" | "EOSR100" => Protocol::Release,
         _ => Protocol::Unknown,
     }

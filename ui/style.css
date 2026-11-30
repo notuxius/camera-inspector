@@ -24,24 +24,24 @@
 @media (prefers-color-scheme: dark) {
   :root:is(:not([data-theme]), [data-theme="System"]) {
     color-scheme: dark;
-    --background: #141b21;
-    --card: #273746;
-    --inset: #1b2730;
-    --border: #435b6c;
-    --text: #e6f7ff;
-    --muted: #b6cad5;
-    --accent: #a5cfe3;
-    --primary: #83b9d3;
-    --primary-text: #0f2635;
-    --control-edge: #809eae;
-    --focus: #e6f7ff;
-    --icon: #354e62;
-    --success: #90e4ad;
-    --warning: #f3cd78;
-    --error: #ffaaa8;
-    --low: #76a48b;
-    --medium: #b48b4e;
-    --high: #ba7f8a;
+    --background: #161719;
+    --card: #222426;
+    --inset: #1c1d1f;
+    --border: #44474a;
+    --text: #f3f4f6;
+    --muted: #bcbfc3;
+    --accent: #dbdde2;
+    --primary: #d8dbe0;
+    --primary-text: #181a1c;
+    --control-edge: #85878a;
+    --focus: #ffffff;
+    --icon: #2e3134;
+    --success: #92dfad;
+    --warning: #f5c974;
+    --error: #ffa5aa;
+    --low: #69a483;
+    --medium: #b79354;
+    --high: #b97783;
   }
 }
 [data-theme="Dark"] {

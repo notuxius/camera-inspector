@@ -103,6 +103,34 @@ export const ratings = {
     100000,
     "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
   ],
+  "Nikon D90": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D700": [
+    150000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D3100": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D3200": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D5100": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D5300": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
+  "Nikon D5500": [
+    100000,
+    "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
+  ],
   "Nikon D7000": [
     150000,
     "https://www.nikonimgsupport.com/eu/BV_article?articleNo=000044853&configured=1&lang=en_GB&setRedirect=true"
@@ -172,6 +200,10 @@ export const apps = {
     "apple": "https://apps.apple.com/app/id1586089681",
     "google": "https://play.google.com/store/apps/details?id=com.fujifilm.xapp",
     "mechanical": true
+  },
+  "XAppCompatibility": {
+    "name": "FUJIFILM XApp",
+    "compatibility": "https://www.fujifilm-x.com/global/support/compatibility/software/xapp/"
   },
   "XT5Firmware": {
     "name": "FUJIFILM XApp",
@@ -265,12 +297,15 @@ export const apps = {
 export const mobileRules = [
   {"brands":["FUJIFILM"],"models":["XE5"],"app":"XAppWithCounter"},
   {"brands":["FUJIFILM"],"models":["XT30III","XM5","XT50","X100VI","GFX100RF"],"app":"XApp"},
+  {"brands":["FUJIFILM"],"models":["XT3"],"min":[5,0],"app":"XApp","fallback":"XAppCompatibility"},
+  {"brands":["FUJIFILM"],"models":["XT4"],"min":[2,0],"app":"XApp","fallback":"XAppCompatibility"},
+  {"brands":["FUJIFILM"],"models":["X100V"],"min":[3,0],"app":"XApp","fallback":"XAppCompatibility"},
   {"brands":["FUJIFILM"],"models":["XS20"],"min":[2,1],"app":"XAppWithCounter","fallback":"XApp"},
   {"brands":["FUJIFILM"],"models":["XT5"],"min":[3,1],"app":"XAppWithCounter"},
   {"brands":["FUJIFILM"],"models":["XT5"],"min":[2,0],"app":"XApp","fallback":"XT5Firmware"},
   {"brands":["FUJIFILM"],"models":["XE3"],"app":"CameraRemote"},
   {"brands":["FUJIFILM"],"models":["XHALF","XHF1"],"app":"XHalf"},
-  {"brands":["CANON"],"models":["EOSR","EOSRP","EOSR1","EOSR3","EOSR5","EOSR5C","EOSR5MARKII","EOSR6","EOSR6MARKII","EOSR6MARKIII","EOSR6V","EOSR7","EOSR8","EOSR8MARKII","EOSR10","EOSR50","EOSR50V","EOSR100","EOSM50MARKII","EOS850D","EOS90D","EOS80D","EOS6DMARKII","EOS5DMARKIV","EOS7DMARKII","EOS70DW","EOS6DW","EOS6DWG","POWERSHOTG7X","POWERSHOTG7XMARKII","POWERSHOTG7XMARKIII","POWERSHOTV1"],"app":"CameraConnect"},
+  {"brands":["CANON"],"models":["EOSR","EOSRP","EOSR1","EOSR3","EOSR5","EOSR5C","EOSR5MARKII","EOSR6","EOSR6MARKII","EOSR6MARKIII","EOSR6V","EOSR7","EOSR8","EOSR8MARKII","EOSR10","EOSR50","EOSR50V","EOSR100","EOSM50","EOSM50MARKII","EOS850D","EOS90D","EOS80D","EOS6DMARKII","EOS5DMARKIV","EOS7DMARKII","EOS70DW","EOS6DW","EOS6DWG","POWERSHOTG7X","POWERSHOTG7XMARKII","POWERSHOTG7XMARKIII","POWERSHOTV1"],"app":"CameraConnect"},
   {"brands":["NIKON"],"models":["Z5","Z5II","Z5IIC","Z6","Z6II","Z6III","Z7","Z7II","Z8","Z9","Z30","Z50","Z50II","ZF","ZFC","ZR","D3500","D5600","D7500","D500","D780","D850","D6"],"app":"SnapBridge"},
   {"brands":["NIKON"],"models":["D750","D7100","D7200"],"app":"SnapBridgeAndroid"},
   {"brands":["SONY"],"models":["ILCE6700","A6700","ALPHA6700","ILCE7CM2","A7CII","ALPHA7CII","ILCE7CR","A7CR","ALPHA7CR","ILCE1M2","A1II","ALPHA1II","ILCE7M5","A7V","ALPHA7V","ILCE7RM6","A7RVI","ALPHA7RVI","ILCE9M3","A9III","ALPHA9III","ILMEFX2","FX2","ILMEFX3A","FX3A","ZVE10M2","ZVE10II"],"app":"Creators"},
@@ -282,7 +317,7 @@ export const mobileRules = [
   {"brands":["PANASONIC"],"models":["DCS5M2X","S5IIX"],"min":[2,1],"app":"LumixLab","fallback":"LumixSync"},
   {"brands":["PANASONIC"],"models":["DCG9M2","G9II"],"min":[2,2],"app":"LumixLab","fallback":"LumixSync"},
   {"brands":["PANASONIC"],"models":["DCS5","S5","DCGH6","GH6","DCGH5M2","GH5II","DCS1","DCS1H","DCS1R"],"app":"LumixSync"},
-  {"brands":["OMSYSTEM","OLYMPUS"],"models":["OM1","OM1MARKII","OM3","OM5","OM5MARKII","EM1MARKIII","EM1MARKII","EM1X","PENF","TG7"],"app":"ImageShare"},
+  {"brands":["OMSYSTEM","OLYMPUS"],"models":["OM1","OM1MARKII","OM3","OM5","OM5MARKII","EM1MARKIII","EM1MARKII","EM1X","EM10MARKIII","PENF","TG7"],"app":"ImageShare"},
   {"brands":["PENTAX","RICOH"],"models":["K3MARKIII","K3MARKIIIMONOCHROME","KF","K1MARKII","K1","KP","K70","KS2"],"app":"ImageSync"},
   {"brands":["RICOH"],"models":["GRII","GRIII","GRIIIX","GRIV","GRIVHDF","GRIVMONOCHROME"],"app":"GrWorld"},
   {"brands":["LEICA"],"models":["M11","MEV1","Q3","Q343","Q3MONOCHROM","SL3","SL3S"],"app":"Fotos"},
@@ -412,13 +447,14 @@ export const sonyAliases = {
 export const cameraModels = {
   "Canon": [
     "EOS 5D Mark II", "EOS 5D Mark III", "EOS 5D Mark IV", "EOS 5DS R", "EOS 6D", "EOS 6D Mark II", "EOS 7D", "EOS 7D Mark II",
-    "EOS 70D", "EOS 80D", "EOS 90D", "EOS 850D", "EOS M50 Mark II", "EOS R", "EOS R1",
+    "EOS 60D", "EOS 70D", "EOS 80D", "EOS 90D", "EOS 100D", "EOS 600D", "EOS 700D", "EOS 850D",
+    "EOS M50", "EOS M50 Mark II", "EOS R", "EOS R1",
     "EOS R3", "EOS R5", "EOS R5 C", "EOS R5 Mark II", "EOS R6", "EOS R6 Mark II", "EOS R6 Mark III",
     "EOS R6 V", "EOS R7", "EOS R8", "EOS R8 Mark II", "EOS R10", "EOS R50", "EOS R50 V",
     "EOS R100", "EOS RP", "PowerShot G7 X", "PowerShot G7 X Mark II", "PowerShot G7 X Mark III", "PowerShot V1",
   ],
   "Fujifilm": [
-    "GFX100RF", "X100VI", "X half", "X-E5", "X-M5", "X-S20", "X-T5",
+    "GFX100RF", "X100V", "X100VI", "X half", "X-E5", "X-M5", "X-S20", "X-T3", "X-T4", "X-T5",
     "X-T30 III",
   ],
   "Hasselblad": [
@@ -428,20 +464,20 @@ export const cameraModels = {
     "M11", "M EV1", "Q3", "Q3 43", "Q3 Monochrom", "SL3", "SL3-S",
   ],
   "Nikon": [
-    "D5", "D6", "D500", "D610", "D750", "D780", "D800",
-    "D810", "D850", "D3500", "D5300", "D5500", "D5600", "D7000",
+    "D5", "D6", "D90", "D500", "D610", "D700", "D750", "D780", "D800", "D810", "D850",
+    "D3100", "D3200", "D3500", "D5100", "D5300", "D5500", "D5600", "D7000",
     "D7100", "D7200", "D7500", "Z 5", "Z 5II", "Z 5IIC", "Z 6",
     "Z 6II", "Z 6III", "Z 7", "Z 7II", "Z 8", "Z 9", "Z 30",
     "Z 50", "Z 50II", "Z f", "Z fc", "ZR",
   ],
   "Olympus": [
-    "E-M1 Mark III", "PEN-F",
+    "E-M1 Mark III", "E-M10 Mark III", "PEN-F",
   ],
   "OM System": [
     "OM-1 Mark II", "OM-3", "OM-5 Mark II",
   ],
   "Panasonic": [
-    "Lumix G9 II", "Lumix GH7", "Lumix S1II", "Lumix S1IIE", "Lumix S1RII", "Lumix S5II", "Lumix S5IIX",
+    "Lumix G9 II", "Lumix GH5", "Lumix GH7", "Lumix S1II", "Lumix S1IIE", "Lumix S1RII", "Lumix S5II", "Lumix S5IIX",
   ],
   "Pentax": [
     "K-1 Mark II", "K-3 Mark III", "K-3 Mark III Monochrome", "KF",
@@ -450,9 +486,9 @@ export const cameraModels = {
     "GR III", "GR IIIx", "GR IV", "GR IV HDF", "GR IV Monochrome",
   ],
   "Sony": [
-    "FX2", "FX3", "ZV-E10", "α1", "α1 II", "α7 III", "α7 IV",
+    "FX2", "FX3", "ZV-E10", "α1", "α1 II", "α7 II", "α7 III", "α7 IV",
     "α7 V", "α7C", "α7C II", "α7CR", "α7R II", "α7R III", "α7R IV",
     "α7R V", "α7R VI", "α7S II", "α7S III", "α9", "α9 II", "α9 III",
-    "α6100", "α6300", "α6400", "α6500", "α6600", "α6700",
+    "α6000", "α6100", "α6300", "α6400", "α6500", "α6600", "α6700",
   ],
 };
