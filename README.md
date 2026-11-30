@@ -23,7 +23,7 @@ Select **Open original photo** and choose a recent, unedited Nikon NEF or JPEG, 
 
 1. Connect the camera to your computer with a USB data cable and switch it on.
 2. If the camera asks for a USB mode, choose photo import, remote control, or PC connection.
-3. Open Camera Inspector and select **Scan over USB**. Close Canon EOS Utility if it is holding the connection. If the scan finds no USB camera, the status reads **No USB camera found**.
+3. Open Camera Inspector and select **Scan over USB**. Close Canon EOS Utility if it is holding the connection. If the scan finds no USB camera, the status reads **No camera detected**.
 
 On macOS, allow camera access if prompted. Allow local network access when the app first scans over Wi-Fi.
 
@@ -41,11 +41,11 @@ Automatic discovery refreshes while the Wi-Fi dialog is open and accepts Canon E
 
 ### Dashboard
 
-Select **Choose camera model** to see the supported model's durability rating and companion apps without connecting a camera. Enter a verified mechanical shutter count where supported. A successful scan or photo import replaces the selection. To clear it, reopen the picker and select **Clear selection**.
+In **Camera details**, select **Choose camera model** to see the supported model's durability rating and companion apps without connecting a camera. Enter a verified mechanical shutter count where supported. A successful scan or photo import replaces the selection. To clear it, reopen the picker and select **Clear selection**.
 
 The **Language** and **Theme** settings both default to **System**. Camera Inspector follows the system display language and app color settings, using English if the display language is unavailable. Settings offers three light themes (**Light**, **Paper**, **Sage**) and three dark themes (**Dark**, **Graphite**, **Darkroom**). Camera Inspector applies themes immediately and remembers your choices. The **About** section in Settings shows the installed version and links to supported cameras and the release list.
 
-Camera Inspector restores the dashboard window's size and position when you reopen it. The Windows installer and uninstaller keep saved settings and Wi-Fi pairing by default. Select **Reset settings** to clear the language, theme, and window position. Select **Reset Wi-Fi pairing identity** to clear the identity used by your paired cameras. You can select either option or both. Shutter history is kept.
+The dashboard fits its content on first launch. Camera Inspector remembers the window position and any custom height when you reopen it. The Windows installer and uninstaller keep saved settings and Wi-Fi pairing by default. Select **Reset settings** to clear the language, theme, and window position. Select **Reset Wi-Fi pairing identity** to clear the identity used by your paired cameras. You can select either option or both. Shutter history is kept.
 
 For silent installation or uninstallation, pass `/S` with `/CLEARSETTINGS`, `/CLEARWIFIIDENTITY`, or both. The installer still accepts `/FRESH` to reset both. The uninstaller still accepts `/DELETEAPPDATA` for full application-data cleanup, including both resets.
 

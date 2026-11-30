@@ -18,13 +18,10 @@
         <button id="photo" data-tr="OpenPhoto">Open original photo</button>
         <button id="settings" data-tr="Settings">Settings</button>
       </nav>
-      <div class="camera-controls">
-        <button id="choose-model" data-tr="ChooseCameraModel">Choose camera model</button>
-        <label id="picker-row" class="device-picker" hidden>
-          <span data-tr="ConnectedCameras">Connected cameras</span>
-          <select id="picker" disabled></select>
-        </label>
-      </div>
+      <label id="picker-row" class="device-picker" hidden>
+        <span data-tr="ConnectedCameras">Connected cameras</span>
+        <select id="picker" disabled></select>
+      </label>
     </header>
 
     <div class="overview">
@@ -50,7 +47,8 @@
       <section class="card details-card">
         <h2 data-tr="CameraDetails">Camera details</h2>
         <div class="camera-icon" aria-hidden="true"><div class="camera-outline"><span></span></div></div>
-        <h3 id="model"></h3>
+        <h3 id="model" hidden></h3>
+        <button type="button" id="choose-model" data-tr="ChooseCameraModel">Choose camera model</button>
         <dl class="details">
           <div><dt data-tr="Manufacturer">Manufacturer</dt><dd id="maker"></dd></div>
           <div><dt data-tr="SerialNumber">Serial number</dt><dd id="serial" dir="ltr"></dd></div>
@@ -120,8 +118,8 @@
   <dialog id="model-dialog" aria-labelledby="model-title">
     <form method="dialog" id="model-form">
       <h2 id="model-title" data-tr="ChooseCameraModel">Choose camera model</h2>
-      <label><span data-tr="Manufacturer">Manufacturer</span><select id="choose-maker" autofocus></select></label>
-      <label><span data-tr="CameraModelLabel">Camera model</span><select id="model-picker" disabled></select></label>
+      <label><span data-tr="Manufacturer">Manufacturer</span><select id="choose-maker" dir="ltr" autofocus></select></label>
+      <label><span data-tr="CameraModelLabel">Camera model</span><select id="model-picker" dir="ltr" disabled></select></label>
       <div class="dialog-buttons">
         <button type="button" id="clear-model" data-tr="ClearCameraModel" hidden>Clear selection</button>
         <button type="button" id="close-model" data-tr="Close">Close</button>
@@ -172,7 +170,18 @@
     <section>
       <h2 id="settings-title" data-tr="Settings">Settings</h2>
       <label><span data-tr="LanguageLabel">Language</span><select id="language" disabled></select></label>
-      <label><span data-tr="ThemeLabel">Theme</span><select id="theme" disabled></select></label>
+      <fieldset id="theme" class="theme-picker" disabled>
+        <legend data-tr="ThemeLabel">Theme</legend>
+        <div class="theme-choices">
+          <label><input type="radio" name="theme" value="System" checked><span data-tr="SystemOption">System</span></label>
+          <label><input type="radio" name="theme" value="Light"><span class="theme-swatch" data-theme="Light" aria-hidden="true"></span><span data-tr="ThemeLight">Light</span></label>
+          <label><input type="radio" name="theme" value="Dark"><span class="theme-swatch" data-theme="Dark" aria-hidden="true"></span><span data-tr="ThemeDark">Dark</span></label>
+          <label><input type="radio" name="theme" value="Paper"><span class="theme-swatch" data-theme="Paper" aria-hidden="true"></span><span data-tr="ThemePaper">Paper</span></label>
+          <label><input type="radio" name="theme" value="Graphite"><span class="theme-swatch" data-theme="Graphite" aria-hidden="true"></span><span data-tr="ThemeGraphite">Graphite</span></label>
+          <label><input type="radio" name="theme" value="Sage"><span class="theme-swatch" data-theme="Sage" aria-hidden="true"></span><span data-tr="ThemeSage">Sage</span></label>
+          <label><input type="radio" name="theme" value="Darkroom"><span class="theme-swatch" data-theme="Darkroom" aria-hidden="true"></span><span data-tr="ThemeDarkroom">Darkroom</span></label>
+        </div>
+      </fieldset>
       <aside>
         <h3 data-tr="About">About</h3>
         <p class="muted" id="version"></p>

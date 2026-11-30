@@ -9,9 +9,9 @@ const visible = (id, show) => { el(id).hidden = !show; };
 const number = value => new Intl.NumberFormat(locale).format(value);
 const percent = (value, digits = 0) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 const swatches = { Low: "success", Elevated: "warning", High: "error" };
-const success = new Set(["UsbConnected", "WifiConnected", "PhotoOpened"]);
+const success = new Set(["CameraConnected", "PhotoOpened"]);
 const failure = new Set(["CameraDisconnected", "OpenFailed", "ScanFailed", "PhotoOpenFailed"]);
-const connectionStatuses = ["NoCameraDetected", "ManualSelection", "Scanning", "UsbCameraNotFound", "ReadingCamera", "OpeningPhoto", ...success, ...failure];
+const connectionStatuses = ["NoCameraDetected", "ManualSelection", "Scanning", "ReadingCamera", "OpeningPhoto", ...success, ...failure];
 const languages = {
   ar: ["العربية", "ar-SA"], bn: ["বাংলা", "bn-BD"], zh: ["简体中文", "zh-CN"], arz: ["العربية المصرية", "ar-EG"],
   en: ["English", "en-US"], fr: ["Français", "fr-FR"], de: ["Deutsch", "de-DE"], hi: ["हिन्दी", "hi-IN"],
@@ -79,10 +79,8 @@ async function setLanguage() {
   document.documentElement.dir = ["ar", "arz", "ur"].includes(code) ? "rtl" : "ltr";
   for (const item of document.querySelectorAll("[data-tr]")) item.textContent = t(item.dataset.tr);
   setupSelect(el("language"), [["system", t("SystemOption")], ...Object.entries(languages).map(([key, [label]]) => [key, label])]);
-  setupSelect(el("theme"), [["System", t("SystemOption")],
-    ...["Light", "Paper", "Sage", "Dark", "Graphite", "Darkroom"].map(theme => [theme, t("Theme" + theme)])]);
   el("language").value = preferences.language;
-  el("theme").value = preferences.theme;
+  showThemeChoice();
   el("scale").setAttribute("aria-label", t("UsageScale"));
   text("version", t("Version", preferences.version));
   if (!el("manual-error").hidden) text("manual-error", t("InvalidCount"));
@@ -96,7 +94,7 @@ async function fitConnectionBar() {
   const measure = dashboard.querySelector(".connection").cloneNode(true);
   measure.classList.add("connection-measure");
   measure.inert = true;
-  measure.querySelector(".camera-controls").remove();
+  measure.querySelector(".device-picker").remove();
   for (const item of measure.querySelectorAll("[id]")) item.removeAttribute("id");
   dashboard.append(measure);
   const label = measure.querySelector(".status-message");
@@ -189,7 +187,8 @@ function render() {
   const displayedPercent = score ? (count.isUpperBound && count.value > 0 ? "≤ " : "") + percent(ratio, 1) : "";
   const batteryLow = reading?.batteryLow === true;
   const battery = batteryLow ? t("Low") : reading?.battery == null ? null : percent(reading.battery / 100);
-  text("model", !reading ? t("NoCameraConnected") : reading.model === "Unknown camera" ? t("UnknownCamera") : reading.model);
+  text("model", !reading ? "" : reading.model === "Unknown camera" ? t("UnknownCamera") : reading.model);
+  visible("model", Boolean(reading));
   el("model").dir = reading && reading.model !== "Unknown camera" ? "ltr" : "";
   for (const key of ["maker", "serial", "firmware"]) {
     const value = reading?.[key]?.trim();
@@ -447,7 +446,7 @@ async function readDevice(id) {
   renderPicker();
   setStatus("ReadingCamera");
   try {
-    applyReport(await invoke("read_usb", { id }), "UsbConnected");
+    applyReport(await invoke("read_usb", { id }), "CameraConnected");
   } catch (error) {
     if (error?.disconnected) {
       devices = devices.filter(device => device.id !== id);
@@ -476,7 +475,7 @@ el("scan").addEventListener("click", async () => {
     } else {
       activeDevice = "";
       renderPicker();
-      finishUsbWithoutReading("UsbCameraNotFound");
+      finishUsbWithoutReading("NoCameraDetected");
     }
   } catch {
     devices = [];
@@ -660,7 +659,7 @@ el("wifi-form").addEventListener("submit", async event => {
       devices = [];
       activeDevice = "";
       renderPicker();
-      applyReport(response, "WifiConnected");
+      applyReport(response, "CameraConnected");
       setWifiBusy(false);
       wifiDialog.close();
     }
@@ -745,19 +744,31 @@ el("language").addEventListener("change", async event => {
   }
 });
 
-el("theme").addEventListener("change", async event => {
+const themePicker = el("theme");
+
+function showThemeChoice() {
+  for (const option of themePicker.querySelectorAll("input")) {
+    option.checked = option.value === preferences.theme;
+  }
+  themePicker.disabled = false;
+}
+
+themePicker.addEventListener("change", async event => {
   const choice = event.target;
   const theme = choice.value;
-  setSelectBusy(choice, true);
+  const restoreFocus = document.activeElement === choice;
+  themePicker.disabled = true;
   try {
     await invoke("save_theme", { theme });
     preferences.theme = theme;
     document.documentElement.dataset.theme = theme;
   } catch (error) {
-    choice.value = preferences.theme;
     settingsError(error);
   } finally {
-    setSelectBusy(choice, false);
+    showThemeChoice();
+    if (restoreFocus && document.activeElement === document.body) {
+      themePicker.querySelector("input:checked").focus();
+    }
   }
 });
 
@@ -780,8 +791,19 @@ try {
   localeCache.set("en", fallback);
   document.documentElement.dataset.theme = preferences.theme;
   await setLanguage();
+  const dashboard = document.querySelector(".dashboard");
+  let lastHeight = dashboard.offsetHeight;
+  await invoke("fit_height", { contentHeight: lastHeight });
   await invoke("ui_ready");
-  if (!preferences.smoke) el("scan").click();
+  if (!preferences.smoke) {
+    new ResizeObserver(() => {
+      const contentHeight = dashboard.offsetHeight;
+      if (contentHeight === lastHeight) return;
+      lastHeight = contentHeight;
+      invoke("fit_height", { contentHeight }).catch(console.error);
+    }).observe(dashboard);
+    el("scan").click();
+  }
 } catch (error) {
   document.body.textContent = String(error);
   console.error(error);

@@ -6,7 +6,7 @@
 2. Turn the camera on and keep it awake. If it asks how to connect, choose the camera’s photo import, PC connection, or PTP/MTP mode. See the examples below for specific models.
 3. Close any tethering or photo import app that opens automatically, such as EOS Utility. On a macOS build, allow camera access if prompted.
 4. In Camera Inspector, select **Scan over USB**. On v0.9.0, the button is **Scan for cameras**. If several cameras are detected, select yours under **Connected cameras**.
-5. Look for **Connected over USB** and check that the dashboard shows your camera model. Select the scan button again to refresh the reading.
+5. Look for **Camera connected** and check that the dashboard shows your camera model. Select the scan button again to refresh the reading.
 
 ## Camera menu examples
 
@@ -20,6 +20,6 @@
 
 ## If the scan gets stuck
 
-- **No USB camera found**. Try another data cable and another USB port on the computer. If the camera only charges or appears as a removable drive, check its USB mode. Reconnect and scan again.
+- **No camera detected**. Try another data cable and another USB port on the computer. If the camera only charges or appears as a removable drive, check its USB mode. Reconnect and scan again.
 - **Camera could not be opened**. Wake the camera and close any other program using it. If a wireless session is active, end it on the camera before reconnecting the USB cable.
 - **Connected, but the shutter count is blank**. Check what your model can report. For supported Nikon, Fujifilm, Sony, Pentax, and Ricoh files, select **Open original photo** and choose an unedited photo from the camera to check for a saved counter. [Brand support](../README.md#brand-support) · [Original-photo counters](../README.md#original-photo-counters)

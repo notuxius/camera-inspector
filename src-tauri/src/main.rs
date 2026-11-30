@@ -15,10 +15,12 @@ use std::{
     env, fs, io,
     net::SocketAddr,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}},
+    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU32, Ordering}},
 };
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, Theme, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
+
+const FIT_HEIGHT_ON_LOAD: u32 = u32::MAX;
 
 #[derive(Clone)]
 struct Inspector {
@@ -29,6 +31,7 @@ struct Inspector {
     cancelled: Arc<AtomicBool>,
     smoke: bool,
     center_on_startup: bool,
+    fitted_height: Arc<AtomicU32>,
 }
 
 #[derive(Serialize)]
@@ -236,6 +239,35 @@ fn fit_window(window: WebviewWindow, min_width: u32) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+fn fit_height(window: WebviewWindow, state: State<'_, Inspector>, content_height: u32) -> Result<(), String> {
+    let fitted = state.fitted_height.load(Ordering::Relaxed);
+    if fitted == 0 || window.is_minimized().map_err(error)? || window.is_fullscreen().map_err(error)?
+        || (window.is_visible().map_err(error)? && window.is_maximized().map_err(error)?)
+    {
+        return Ok(());
+    }
+    let size = window.inner_size().map_err(error)?;
+    if fitted != FIT_HEIGHT_ON_LOAD && size.height.abs_diff(fitted) > 2 {
+        state.fitted_height.store(0, Ordering::Relaxed);
+        return Ok(());
+    }
+    let scale = window.scale_factor().map_err(error)?;
+    let min_height = (560.0 * scale).ceil() as u32;
+    let outer_height = window.outer_size().map_err(error)?.height;
+    let frame_height = outer_height.saturating_sub(size.height);
+    let max_height = window.current_monitor().map_err(error)?.map_or(u32::MAX, |monitor| {
+        monitor.work_area().size.height.saturating_sub(frame_height).max(min_height)
+    });
+    let height = (f64::from(content_height) * scale).ceil() as u32;
+    let height = height.clamp(min_height, max_height);
+    if size.height != height {
+        window.set_size(PhysicalSize::new(size.width, height)).map_err(error)?;
+    }
+    state.fitted_height.store(height, Ordering::Relaxed);
+    Ok(())
+}
+
 fn center_startup_window(window: &WebviewWindow) -> tauri::Result<Option<PhysicalPosition<i32>>> {
     let monitor = match window.primary_monitor()? {
         Some(monitor) => monitor,
@@ -269,7 +301,12 @@ fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<'_, Inspector>) 
         if !centered {
             eprintln!("Expected startup position {center:?}, got {actual:?}");
         }
-        app.exit(if centered { 0 } else { 1 });
+        let fitted = state.fitted_height.load(Ordering::Relaxed);
+        let height = window.inner_size().map_err(error)?.height;
+        if height.abs_diff(fitted) > 2 {
+            eprintln!("Expected fitted dashboard height {fitted}, got {height}");
+        }
+        app.exit(if centered && height.abs_diff(fitted) <= 2 { 0 } else { 1 });
         return Ok(());
     }
     window.show().map_err(error)
@@ -283,6 +320,8 @@ struct Placement {
     right: i32,
     bottom: i32,
     maximized: bool,
+    #[serde(default)]
+    fit_height: bool,
 }
 
 fn read_placement(window: &WebviewWindow) -> Option<Placement> {
@@ -293,10 +332,11 @@ fn read_placement(window: &WebviewWindow) -> Option<Placement> {
         right: position.x.checked_add(i32::try_from(size.width).ok()?)?,
         bottom: position.y.checked_add(i32::try_from(size.height).ok()?)?,
         maximized: false,
+        fit_height: false,
     })
 }
 
-fn restore_window(window: &WebviewWindow, path: &Path) -> bool {
+fn restore_window(window: &WebviewWindow, path: &Path, fitted_height: Arc<AtomicU32>) -> bool {
     let saved = fs::read(path).ok().and_then(|value| serde_json::from_slice::<Placement>(&value).ok());
     let mut position_restored = false;
     let mut maximize = false;
@@ -305,6 +345,9 @@ fn restore_window(window: &WebviewWindow, path: &Path) -> bool {
             .filter(|(width, height)| (360..=16_384).contains(width) && (280..=16_384).contains(height));
         if let Some((width, height)) = size {
             maximize = saved.maximized;
+            if !saved.fit_height {
+                fitted_height.store(0, Ordering::Relaxed);
+            }
             let _ = window.set_size(PhysicalSize::new(width as u32, height as u32));
             let point = (f64::from(saved.left) + 48.0, f64::from(saved.top) + 24.0);
             if window.monitor_from_point(point.0, point.1).ok().flatten().is_some() {
@@ -330,6 +373,9 @@ fn restore_window(window: &WebviewWindow, path: &Path) -> bool {
             WindowEvent::CloseRequested { .. } => {
                 if let Some(saved) = value.as_mut() {
                     saved.maximized = maximized;
+                    let fitted = fitted_height.load(Ordering::Relaxed);
+                    let height = saved.bottom.saturating_sub(saved.top) as u32;
+                    saved.fit_height = height.abs_diff(fitted) <= 2 || fitted == FIT_HEIGHT_ON_LOAD;
                     if let Ok(content) = serde_json::to_vec(&saved) {
                         let _ = data::replace(&path, &content);
                     }
@@ -375,17 +421,18 @@ fn main() {
             } else {
                 history_dir.clone()
             };
-            let center_on_startup = smoke || !restore_window(&window, &settings_dir.join("window.json"));
+            let fitted_height = Arc::new(AtomicU32::new(FIT_HEIGHT_ON_LOAD));
+            let center_on_startup = smoke || !restore_window(&window, &settings_dir.join("window.json"), fitted_height.clone());
             let _ = apply_theme(&window, &data::text(&settings_dir.join("theme.txt")));
             app.manage(Inspector {
                 settings_dir, history_dir, devices: Arc::default(), operation: Arc::default(),
-                cancelled: Arc::default(), smoke, center_on_startup,
+                cancelled: Arc::default(), smoke, center_on_startup, fitted_height,
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             scan_usb, read_usb, scan_wifi, read_wifi, cancel_wifi, open_photo, catalog, settings,
-            save_language, save_theme, open_link, fit_window, ui_ready,
+            save_language, save_theme, open_link, fit_window, fit_height, ui_ready,
         ])
         .run(tauri::generate_context!())
         .expect("Camera Inspector could not start.");
