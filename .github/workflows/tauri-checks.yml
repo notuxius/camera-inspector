@@ -18,13 +18,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test verified download retries
+        run: python3 tests/download_verified.py
       - name: Generate notices for the locked application dependencies
         working-directory: src-tauri
         run: |
           version=0.9.3
           archive="cargo-about-$version-x86_64-unknown-linux-musl"
-          curl -fsSL "https://github.com/EmbarkStudios/cargo-about/releases/download/$version/$archive.tar.gz" -o "$RUNNER_TEMP/$archive.tar.gz"
-          printf '%s  %s\n' 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4 "$RUNNER_TEMP/$archive.tar.gz" | sha256sum --check
+          bash ../scripts/download-verified.sh "https://github.com/EmbarkStudios/cargo-about/releases/download/$version/$archive.tar.gz" \
+            3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4 "$RUNNER_TEMP/$archive.tar.gz"
           tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP" "$archive/cargo-about"
           export PATH="$RUNNER_TEMP/$archive:$PATH"
           mkdir -p generated-licenses
@@ -76,6 +78,20 @@ jobs:
           version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
           test "$GITHUB_REF_NAME" = "v$version"
           grep -Fx "version = \"$version\"" src-tauri/Cargo.toml
+      - name: Download and verify NSIS tools
+        shell: bash
+        run: |
+          # Match the toolkit and plugin cache used by the locked Tauri CLI.
+          tools="$(cygpath -u "$LOCALAPPDATA")/tauri"
+          temp_dir=$(cygpath -u "$RUNNER_TEMP")
+          plugin_dir="$tools/NSIS-plugins/nsis_tauri_utils-0.6.1"
+          mkdir -p "$plugin_dir"
+          bash scripts/download-verified.sh https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip \
+            ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8 "$temp_dir/nsis-3.13.zip"
+          bash scripts/download-verified.sh https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip \
+            83aede92017ac290a7f2bd606b01950cab2c0e88093d5f2dc9d2ae83bd94db96 "$temp_dir/nsis_tauri_utils.zip"
+          unzip -oq "$temp_dir/nsis-3.13.zip" -d "$tools"
+          unzip -oq "$temp_dir/nsis_tauri_utils.zip" -d "$plugin_dir"
       - name: Bundle Windows installer
         run: npm run tauri -- build --bundles nsis -- --locked
       - name: Smoke-test Windows installer
