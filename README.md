@@ -45,6 +45,8 @@ In **Camera details**, select **Choose camera model** to see the supported model
 
 The **Language** and **Theme** settings both default to **System**. Camera Inspector follows the system display language and app color settings, using English if the display language is unavailable. Settings offers three light themes (**Light**, **Paper**, **Sage**) and three dark themes (**Dark**, **Slate**, **Darkroom**). **Dark** uses the neutral charcoal palette previously called Graphite. **Slate** uses the blue-gray palette. Saved choices keep their colors. The **About** section in Settings shows the installed version and links to supported cameras and the release list.
 
+Select **Settings → About → Send feedback** to send a private report to the maintainer through Formspree. You can include a reply email and preview optional diagnostic details before sending. Failed scans and photo imports also offer a **Report a problem** button.
+
 The dashboard fits its content on first launch. Camera Inspector remembers the window position and any custom height when you reopen it. The Windows installer and uninstaller keep saved settings and Wi-Fi pairing by default. Select **Reset settings** to clear the language, theme, and window position. Select **Reset Wi-Fi pairing identity** to clear the identity used by your paired cameras. You can select either option or both. Shutter history is kept.
 
 For silent installation or uninstallation, pass `/S` with `/CLEARSETTINGS`, `/CLEARWIFIIDENTITY`, or both. The installer still accepts `/FRESH` to reset both. The uninstaller still accepts `/DELETEAPPDATA` for full application-data cleanup, including both resets.

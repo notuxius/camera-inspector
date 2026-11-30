@@ -10,7 +10,8 @@ const number = value => new Intl.NumberFormat(locale).format(value);
 const percent = (value, digits = 0) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 const swatches = { Low: "success", Elevated: "warning", High: "error" };
 const success = new Set(["CameraConnected", "PhotoOpened"]);
-const failure = new Set(["CameraDisconnected", "OpenFailed", "ScanFailed", "PhotoOpenFailed"]);
+const failedMethod = { CameraDisconnected: "USB", OpenFailed: "USB", ScanFailed: "USB", PhotoOpenFailed: "Original photo" };
+const failure = new Set(Object.keys(failedMethod));
 const connectionStatuses = ["NoCameraDetected", "ManualSelection", "Scanning", "ReadingCamera", "OpeningPhoto", ...success, ...failure];
 const languages = {
   ar: ["العربية", "ar-SA"], bn: ["বাংলা", "bn-BD"], zh: ["简体中文", "zh-CN"], arz: ["العربية المصرية", "ar-EG"],
@@ -30,6 +31,7 @@ let serviceReadings = {};
 let devices = [];
 let activeDevice = "";
 let status = "NoCameraDetected";
+let lastFeedbackFailure = null;
 let helpOverride = null;
 let busy = false;
 let wifiBusy = false;
@@ -114,6 +116,7 @@ async function fitConnectionBar() {
 
 function showStatus() {
   text("connection", t(status));
+  visible("report-reading-problem", failure.has(status) || (status === "NoCameraDetected" && lastFeedbackFailure === "USB"));
   const body = document.documentElement.style;
   const state = success.has(status) ? "success" : failure.has(status) ? "error" : "muted";
   const activeError = report?.reading.deviceErrorCode > 0;
@@ -397,6 +400,7 @@ function resetManual() {
 
 function applyReport(next, key) {
   report = next;
+  lastFeedbackFailure = null;
   serviceReadings = {};
   if (usageDialog.open) usageDialog.close();
   status = key;
@@ -472,6 +476,7 @@ function finishUsbWithoutReading(key, help = null) {
     resetManual();
   }
   status = key;
+  lastFeedbackFailure = failedMethod[key] ?? "USB";
   helpOverride = help;
   render();
 }
@@ -543,6 +548,7 @@ el("photo").addEventListener("click", async () => {
     }
     else setStatus(oldStatus);
   } catch {
+    lastFeedbackFailure = "Original photo";
     setStatus("PhotoOpenFailed");
     helpOverride = ["PhotoFormatsHelp"];
     render();
@@ -561,6 +567,8 @@ let wifiAddressChosen = false;
 
 function setWifiStatus(key, discovery = false) {
   wifiDiscoveryFeedback = discovery;
+  if (key === "WifiFailed") lastFeedbackFailure = "Wi-Fi";
+  visible("report-wifi-problem", key === "WifiFailed");
   const message = key ? t(key) : "";
   if (el("wifi-status").textContent !== message) text("wifi-status", message);
 }
@@ -780,6 +788,100 @@ el("settings").addEventListener("click", () => {
   el("settings-dialog").showModal();
 });
 
+const feedbackDialog = el("feedback-dialog");
+const feedbackForm = el("feedback-form");
+let feedbackDetails;
+let feedbackSending = false;
+
+function showFeedbackError(key) {
+  text("feedback-error", key ? t(key) : "");
+  visible("feedback-error", Boolean(key));
+}
+
+function openFeedback(failedAttempt = null) {
+  const reading = failedAttempt ? null : report?.reading;
+  const methods = { Usb: "USB", Wifi: "Wi-Fi", Manual: "Manual selection" };
+  const safeDetail = raw => {
+    const value = raw?.trim();
+    return value && value.length <= 160 && !/[\u0000-\u001f\u007f-\u009f]/u.test(value) ? value : null;
+  };
+  feedbackDetails = {
+    method: failedAttempt ?? (reading ? methods[reading.source] ?? "Original photo" : null),
+    model: safeDetail(reading?.model),
+    firmware: safeDetail(reading?.firmware),
+  };
+  el("feedback-details").replaceChildren(...[
+    ["FeedbackAppVersion", preferences.version], ["FeedbackOs", preferences.platform],
+    ["ReadingSource", feedbackDetails.method], ["CameraModelLabel", feedbackDetails.model],
+    ["Firmware", feedbackDetails.firmware],
+  ].filter(([, value]) => value).map(([label, value]) => {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = t(label);
+    description.textContent = value;
+    row.append(term, description);
+    return row;
+  }));
+  feedbackForm.reset();
+  el("feedback-preview").open = false;
+  visible("feedback-fields", true);
+  visible("send-feedback", true);
+  showFeedbackError(null);
+  text("feedback-status", "");
+  feedbackDialog.showModal();
+}
+
+el("open-feedback").addEventListener("click", () => openFeedback(lastFeedbackFailure));
+el("report-reading-problem").addEventListener("click", () => openFeedback(failedMethod[status] ?? "USB"));
+el("report-wifi-problem").addEventListener("click", () => openFeedback("Wi-Fi"));
+el("close-feedback").addEventListener("click", () => feedbackDialog.close());
+el("feedback-diagnostics").addEventListener("change", event => {
+  if (event.target.checked) el("feedback-preview").open = true;
+});
+feedbackDialog.addEventListener("cancel", event => {
+  if (feedbackSending) event.preventDefault();
+});
+
+feedbackForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (feedbackSending || el("send-feedback").hidden) return;
+
+  const message = el("feedback-message").value.trim();
+  if (!message) {
+    showFeedbackError("FeedbackInvalid");
+    el("feedback-message").focus();
+    return;
+  }
+  const report = {
+    category: el("feedback-category").value,
+    message,
+    email: el("feedback-email").value.trim() || null,
+    diagnostics: el("feedback-diagnostics").checked ? feedbackDetails : null,
+  };
+  feedbackSending = true;
+  for (const id of ["feedback-fields", "send-feedback", "close-feedback"]) el(id).disabled = true;
+  showFeedbackError(null);
+  text("feedback-status", t("FeedbackSending"));
+  try {
+    await invoke("send_feedback", { report });
+    feedbackForm.reset();
+    visible("feedback-fields", false);
+    visible("send-feedback", false);
+    text("feedback-status", t("FeedbackSent"));
+  } catch (error) {
+    const messages = {
+      Invalid: "FeedbackInvalid", RateLimited: "FeedbackRateLimited",
+    };
+    text("feedback-status", "");
+    showFeedbackError(Object.hasOwn(messages, error) ? messages[error] : "FeedbackUnconfirmed");
+  } finally {
+    feedbackSending = false;
+    for (const id of ["feedback-fields", "send-feedback", "close-feedback"]) el(id).disabled = false;
+    el(el("send-feedback").hidden ? "close-feedback" : "send-feedback").focus();
+  }
+});
+
 function settingsError(error) {
   visible("settings-error", true);
   text("settings-error", String(error));
@@ -843,7 +945,7 @@ document.addEventListener("click", async event => {
   }
 });
 
-function checkInstalledModelPicker() {
+function checkInstalledDashboard() {
   const reading = { maker: "Nikon Corporation", model: "Nikon D7100", source: "Usb" };
   applyReport({ reading }, "CameraConnected");
   el("choose-model").click();
@@ -854,6 +956,13 @@ function checkInstalledModelPicker() {
   if (modelDialog.open || report?.reading !== reading) {
     return "Confirming the installed model picker did not preserve the USB reading.";
   }
+  el("settings").click();
+  el("open-feedback").click();
+  if (!feedbackDialog.open || el("send-feedback").disabled || el("feedback-diagnostics").checked || el("feedback-email").value) {
+    return "The installed app did not open a ready-to-send feedback form with optional fields off.";
+  }
+  feedbackDialog.close();
+  el("settings-dialog").close();
   return null;
 }
 
@@ -865,7 +974,7 @@ try {
   const dashboard = document.querySelector(".dashboard");
   let lastHeight = dashboard.offsetHeight;
   await invoke("fit_height", { contentHeight: lastHeight });
-  await invoke("ui_ready", { smokeError: preferences.smoke ? checkInstalledModelPicker() : null });
+  await invoke("ui_ready", { smokeError: preferences.smoke ? checkInstalledDashboard() : null });
   if (!preferences.smoke) {
     new ResizeObserver(() => {
       const contentHeight = dashboard.offsetHeight;

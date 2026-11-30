@@ -9,7 +9,7 @@ mod usb;
 #[path = "win_usb.rs"]
 mod usb;
 
-use camera_inspector::{camera::{Device, Reading}, photo, wifi};
+use camera_inspector::{camera::{Device, Reading}, feedback, photo, wifi};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs, io,
@@ -21,6 +21,7 @@ use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Sta
 use tauri_plugin_dialog::DialogExt;
 
 const FIT_HEIGHT_ON_LOAD: u32 = u32::MAX;
+const PLATFORM: &str = if cfg!(target_os = "macos") { "macOS" } else { "Windows" };
 
 #[derive(Clone)]
 struct Inspector {
@@ -185,9 +186,15 @@ fn settings(state: State<'_, Inspector>) -> Settings {
         language: if messages(&language).is_some() { language } else { "system".into() },
         theme: if !theme.is_empty() && native_theme(&theme).is_ok() { theme } else { "System".into() },
         version: env!("CARGO_PKG_VERSION"),
-        platform: if cfg!(target_os = "macos") { "macOS" } else { "Windows" },
+        platform: PLATFORM,
         smoke: state.smoke,
     }
+}
+
+#[tauri::command]
+async fn send_feedback(report: feedback::Feedback) -> Result<(), feedback::SendError> {
+    tauri::async_runtime::spawn_blocking(move || report.send(PLATFORM))
+        .await.map_err(|_| feedback::SendError::Unconfirmed)?
 }
 
 #[tauri::command]
@@ -437,7 +444,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             scan_usb, read_usb, scan_wifi, read_wifi, cancel_wifi, open_photo, catalog, settings,
-            save_language, save_theme, open_link, fit_window, fit_height, ui_ready,
+            save_language, save_theme, open_link, fit_window, fit_height, ui_ready, send_feedback,
         ])
         .run(tauri::generate_context!())
         .expect("Camera Inspector could not start.");

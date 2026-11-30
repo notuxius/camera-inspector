@@ -153,8 +153,8 @@
 html, dialog { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--background); color: var(--text); }
 [hidden] { display: none !important; }
-button, input, select { font: inherit; color: inherit; }
-button, select, input {
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, input, textarea {
   min-height: 36px;
   border: 1px solid var(--control-edge);
   border-radius: 6px;
@@ -293,6 +293,14 @@ dialog label { display: grid; gap: 5px; margin: 10px 0; }
 dialog aside { padding: 12px 0 2px; border-top: 1px solid var(--border); margin-top: 14px; }
 .links, .dialog-buttons { display: flex; flex-wrap: wrap; gap: 9px 15px; }
 .dialog-buttons { justify-content: end; margin-top: 15px; }
+#open-feedback { margin-top: 12px; }
+#report-reading-problem { margin-top: 10px; }
+#feedback-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+#feedback-message { resize: vertical; }
+#feedback-dialog .feedback-checkbox { display: flex; align-items: center; gap: 8px; }
+#feedback-diagnostics { min-height: 0; margin: 0; accent-color: var(--accent); }
+#feedback-details { overflow-wrap: anywhere; }
+#feedback-status:empty { margin: 0; }
 .wifi-discover { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: end; gap: 8px; }
 .wifi-discover label { grid-template-columns: minmax(0, 1fr); }
 .wifi-discover button { margin-bottom: 10px; }
