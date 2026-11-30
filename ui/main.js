@@ -1,5 +1,5 @@
 
-import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, live, lowerBound, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "./camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, live, lowerBound, modelSelection, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "./camera.js";
 import { cameraModels } from "./catalog.js";
 
 const invoke = window.__TAURI__.core.invoke;
@@ -334,7 +334,7 @@ function renderIssues(reading, zone, displayedPercent, battery) {
   if (live(reading) && report.comparison?.lastDecrease) add(t("IssueShutterCountDecreased"), t("FixShutterCountDecreased"), true);
 }
 
-function appendLink(row, label, url, destination) {
+function appendLink(row, label, url, destination, platforms) {
   if (!url) return;
   const link = document.createElement("a");
   link.href = url;
@@ -342,7 +342,14 @@ function appendLink(row, label, url, destination) {
   link.textContent = label;
   link.title = destination;
   link.setAttribute("aria-label", `${label} — ${destination}`);
-  row.append(link);
+  if (!platforms) {
+    row.append(link);
+    return;
+  }
+  const item = document.createElement("span");
+  item.className = "muted";
+  item.append(link, ` (${platforms})`);
+  row.append(item);
 }
 
 function renderCompanionApps(mobile, desktop) {
@@ -370,9 +377,11 @@ function renderCompanionApps(mobile, desktop) {
   for (const app of desktop) {
     const links = addRow(app);
     const sharedPage = app.windows === app.macOS;
-    if (!isMac && !sharedPage) appendLink(links, webpageLink, app.windows, `${app.name} (Windows)`);
-    appendLink(links, webpageLink, app.macOS, sharedPage ? app.name : `${app.name} (macOS)`);
-    if (!app.windows || !app.macOS) links.append(paragraph(t("CompanionPlatformOnly", app.macOS ? "macOS" : "Windows"), "muted"));
+    const bothPlatforms = app.windows && app.macOS;
+    if (!isMac && !sharedPage) appendLink(links, webpageLink, app.windows, `${app.name} (Windows)`, bothPlatforms ? "Windows" : "");
+    appendLink(links, webpageLink, app.macOS, sharedPage ? app.name : `${app.name} (macOS)`,
+      bothPlatforms ? (sharedPage ? "Windows / macOS" : "macOS") : "");
+    if (!bothPlatforms) links.append(paragraph(t("CompanionPlatformOnly", app.macOS ? "macOS" : "Windows"), "muted"));
   }
 }
 
@@ -410,9 +419,12 @@ function renderPicker() {
 const modelDialog = el("model-dialog");
 const makerPicker = el("choose-maker");
 const modelPicker = el("model-picker");
+let currentModel = null;
 
 function showModelChoices(model = "") {
-  const names = cameraModels[makerPicker.value] ?? [];
+  const maker = makerPicker.value;
+  let names = Object.hasOwn(cameraModels, maker) ? cameraModels[maker] : [];
+  if (currentModel?.maker === maker && !names.includes(currentModel.model)) names = [...names, currentModel.model];
   setupSelect(modelPicker, names.length ? [["", "—"], ...names.map(name => [name, name])] : []);
   modelPicker.value = model;
   el("use-model").disabled = !modelPicker.value;
@@ -420,12 +432,13 @@ function showModelChoices(model = "") {
 
 el("choose-model").addEventListener("click", () => {
   if (busy) return;
-  const current = report?.reading.source === "Manual" ? report.reading : null;
+  currentModel = modelSelection(report?.reading);
   const makers = Object.keys(cameraModels);
+  if (currentModel && !makers.includes(currentModel.maker)) makers.push(currentModel.maker);
   setupSelect(makerPicker, [["", "—"], ...makers.map(maker => [maker, maker])]);
-  makerPicker.value = current?.maker ?? "";
-  showModelChoices(current ? current.model.slice(current.maker.length + 1) : "");
-  visible("clear-model", Boolean(current));
+  makerPicker.value = currentModel?.maker ?? "";
+  showModelChoices(currentModel?.model);
+  visible("clear-model", report?.reading.source === "Manual");
   modelDialog.showModal();
 });
 
@@ -440,13 +453,13 @@ el("clear-model").addEventListener("click", () => {
 el("model-form").addEventListener("submit", event => {
   event.preventDefault();
   const maker = makerPicker.value;
-  if (!modelPicker.value) return;
-  const model = maker + " " + modelPicker.value;
+  const name = modelPicker.value;
+  if (!name) return;
   modelDialog.close();
-  if (report?.reading.source === "Manual" && report.reading.model === model) return;
+  if (maker === currentModel?.maker && name === currentModel.model) return;
   activeDevice = "";
   renderPicker();
-  applyReport({ reading: { maker, model, source: "Manual" } }, "ManualSelection");
+  applyReport({ reading: { maker, model: maker + " " + name, source: "Manual" } }, "ManualSelection");
 });
 
 function finishUsbWithoutReading(key, help = null) {
@@ -827,6 +840,20 @@ document.addEventListener("click", async event => {
   }
 });
 
+function checkInstalledModelPicker() {
+  const reading = { maker: "Nikon Corporation", model: "Nikon D7100", source: "Usb" };
+  applyReport({ reading }, "CameraConnected");
+  el("choose-model").click();
+  if (!modelDialog.open || makerPicker.value !== "Nikon" || modelPicker.value !== "D7100") {
+    return "The installed model picker did not preselect Nikon D7100.";
+  }
+  el("use-model").click();
+  if (modelDialog.open || report?.reading !== reading) {
+    return "Confirming the installed model picker did not preserve the USB reading.";
+  }
+  return null;
+}
+
 try {
   [preferences, fallback] = await Promise.all([invoke("settings"), invoke("catalog", { language: "en" }).then(JSON.parse)]);
   localeCache.set("en", fallback);
@@ -835,7 +862,7 @@ try {
   const dashboard = document.querySelector(".dashboard");
   let lastHeight = dashboard.offsetHeight;
   await invoke("fit_height", { contentHeight: lastHeight });
-  await invoke("ui_ready");
+  await invoke("ui_ready", { smokeError: preferences.smoke ? checkInstalledModelPicker() : null });
   if (!preferences.smoke) {
     new ResizeObserver(() => {
       const contentHeight = dashboard.offsetHeight;

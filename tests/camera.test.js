@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { cameraModels } from "../ui/catalog.js";
-import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, lowerBound, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "../ui/camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, lowerBound, modelSelection, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
   assert.equal(parseManualCount("৮৭০০০"), 87000);
@@ -61,6 +61,22 @@ test("older cameras are selectable and use model-specific ratings and companion 
     assert.ok(companions(reading).mobile[0].compatibility);
     assert.ok(companions({ ...reading, firmware }).mobile[0].apple);
   }
+});
+
+test("the model picker matches live, photo, and manual readings to catalog choices", () => {
+  assert.deepEqual(modelSelection({ maker: "Nikon Corporation", model: "NIKON DSC D7100", source: "Usb" }),
+    { maker: "Nikon", model: "D7100" });
+  assert.deepEqual(modelSelection({ maker: "Canon Inc.", model: "Canon EOS Kiss M", source: "Wifi" }),
+    { maker: "Canon", model: "EOS M50" });
+  assert.deepEqual(modelSelection({ maker: "Sony", model: "ILCE-7M4", source: "Arw" }),
+    { maker: "Sony", model: "α7 IV" });
+  assert.deepEqual(modelSelection({ maker: "OM System", model: "OM System OM-3", source: "Manual" }),
+    { maker: "OM System", model: "OM-3" });
+  assert.deepEqual(modelSelection({ maker: "Nikon Corporation", model: "Nikon Corporation D100" }),
+    { maker: "Nikon", model: "D100" });
+  assert.deepEqual(modelSelection({ maker: "Example", model: "Example X1" }), { maker: "Example", model: "X1" });
+  assert.equal(modelSelection({ maker: "Nikon", model: "Unknown camera" }), null);
+  assert.equal(modelSelection(null), null);
 });
 
 test("manufacturer ratings and owner reports follow model aliases", () => {

@@ -287,7 +287,7 @@ fn center_startup_window(window: &WebviewWindow) -> tauri::Result<Option<Physica
 }
 
 #[tauri::command]
-fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<'_, Inspector>) -> Result<(), String> {
+fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<'_, Inspector>, smoke_error: Option<String>) -> Result<(), String> {
     // The dashboard can change the window size before it is shown.
     let center = if state.center_on_startup {
         center_startup_window(&window).map_err(error)?
@@ -295,6 +295,11 @@ fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<'_, Inspector>) 
         None
     };
     if state.smoke {
+        if let Some(error) = smoke_error {
+            eprintln!("{error}");
+            app.exit(1);
+            return Ok(());
+        }
         let actual = window.outer_position().map_err(error)?;
         let centered = center.is_some_and(|position|
             actual.x.abs_diff(position.x) <= 2 && actual.y.abs_diff(position.y) <= 2);

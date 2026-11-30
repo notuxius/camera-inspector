@@ -1,5 +1,5 @@
 
-import { apps, desktopRules, mobileRules, ratings, modelRatings, reportedCounts, sonyAliases } from "./catalog.js";
+import { apps, cameraModels, desktopRules, mobileRules, ratings, modelRatings, reportedCounts, sonyAliases } from "./catalog.js";
 
 const canonAliases = {
   EOSKISSX7: "EOS100D", EOSREBELSL1: "EOS100D", REBELSL1: "EOS100D",
@@ -55,6 +55,26 @@ function normalizedModel(brand, model) {
 function catalogKey(reading) {
   const { brand, model } = modelIdentity(reading);
   return `${brand}:${normalizedModel(brand, model)}`;
+}
+
+export function modelSelection(reading) {
+  const reportedModel = reading?.model?.trim();
+  if (!reportedModel || reportedModel === "Unknown camera") return null;
+
+  const name = reportedModel.toUpperCase();
+  for (const [maker, models] of Object.entries(cameraModels)) {
+    const exact = models.find(model => `${maker} ${model}`.toUpperCase() === name);
+    if (exact) return { maker, model: exact };
+  }
+
+  const reportedMaker = reading.maker?.trim() ?? "";
+  const { brand } = modelIdentity(reading);
+  const catalogMaker = Object.keys(cameraModels).find(maker => key(maker) === brand);
+  const maker = catalogMaker ?? reportedMaker;
+  const identity = catalogKey(reading);
+  const match = catalogMaker && cameraModels[catalogMaker].find(model => catalogKey({ maker, model }) === identity);
+  const prefix = [reportedMaker, maker].find(value => value && name.startsWith(value.toUpperCase() + " "));
+  return { maker: maker || "—", model: match ?? (prefix ? reportedModel.slice(prefix.length + 1).trimStart() : reportedModel) };
 }
 
 export function reportedCount(reading) {
