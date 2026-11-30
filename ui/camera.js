@@ -1,5 +1,5 @@
 
-import { apps, desktopRules, mobileRules, ratings, sonyAliases } from "./catalog.js";
+import { apps, desktopRules, mobileRules, ratings, modelRatings, reportedCounts, sonyAliases } from "./catalog.js";
 
 const canonAliases = {
   EOSKISSX7: "EOS100D", EOSREBELSL1: "EOS100D", REBELSL1: "EOS100D",
@@ -22,12 +22,11 @@ export const live = reading => reading?.source === "Usb" || reading?.source === 
 
 export function rating(reading) {
   if (!reading) return null;
-  return ratings[canon(reading.model)] ?? ratings[reading.model] ?? null;
+  return ratings[canon(reading.model)] ?? ratings[reading.model] ?? modelRatings[catalogKey(reading)] ?? null;
 }
 
-export function companions(reading) {
-  if (!reading) return { mobile: null, desktop: [] };
-  const manufacturer = reading.maker.trim().toUpperCase();
+function modelIdentity(reading) {
+  const manufacturer = (reading.maker ?? "").trim().toUpperCase();
   let brand = manufacturer.split(" ")[0];
   if (manufacturer.startsWith("CANON.")) brand = "CANON";
   let model = key(reading.model);
@@ -39,6 +38,40 @@ export function companions(reading) {
   else if (brand === "PANASONIC") model = strip(strip(model, "PANASONIC"), "LUMIX");
   else if (brand === "OMSYSTEM" || brand === "OLYMPUS") model = strip(strip(strip(model, "OMSYSTEM"), "OLYMPUS"), "OMD");
   else model = strip(model, brand);
+  return { brand, model };
+}
+
+function normalizedModel(brand, model) {
+  if (brand === "CANON") {
+    if (model === "EOS6DW" || model === "EOS6DWG") return "EOS6D";
+    if (model === "EOS70DW") return "EOS70D";
+  } else if (brand === "PANASONIC") {
+    const name = strip(strip(model, "DC"), "DMC");
+    return lumixNames[name] ?? name;
+  } else if (brand === "SONY") return sonyAliases[model] ?? model;
+  return model;
+}
+
+function catalogKey(reading) {
+  const { brand, model } = modelIdentity(reading);
+  return `${brand}:${normalizedModel(brand, model)}`;
+}
+
+export function reportedCount(reading) {
+  return reading && !rating(reading) ? reportedCounts[catalogKey(reading)] ?? null : null;
+}
+
+const lensShutterModels = new Set(["907X", "907X&CFV100C", "CFV100C", "X1DII50C", "X2D100C", "X2DII100C"]);
+
+export function hasLensShutter(reading) {
+  if (!reading) return false;
+  const { brand, model } = modelIdentity(reading);
+  return brand === "HASSELBLAD" && lensShutterModels.has(model);
+}
+
+export function companions(reading) {
+  if (!reading) return { mobile: [], desktop: [] };
+  const { brand, model } = modelIdentity(reading);
 
   const version = reading.firmware?.trim().replace(/^(?:Ver\.|v)\s*/i, "");
   const parts = /^\d+(?:\.\d+){1,3}$/.test(version ?? "") ? version.split(".").map(Number) : [];
@@ -61,16 +94,11 @@ export function companions(reading) {
     }
   }
 
-  let desktopModel = model;
-  if (brand === "CANON") {
-    if (model === "EOS6DW" || model === "EOS6DWG") desktopModel = "EOS6D";
-    if (model === "EOS70DW") desktopModel = "EOS70D";
-  } else if (brand === "PANASONIC") {
-    const name = strip(strip(model, "DC"), "DMC");
-    desktopModel = lumixNames[name] ?? name;
-  } else if (brand === "SONY") desktopModel = sonyAliases[model] ?? model;
+  const desktopModel = normalizedModel(brand, model);
   const desktop = (desktopRules[brand] ?? []).filter(rule => rule.models.includes(desktopModel));
-  return { mobile, desktop };
+  const mobileApps = mobile ? [mobile] : [];
+  if (mobile === apps.SnapBridgeAndroid) mobileApps.push(apps.WirelessMobileUtility);
+  return { mobile: mobileApps, desktop };
 }
 
 export function lowerBound(count) {

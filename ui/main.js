@@ -1,5 +1,5 @@
 
-import { cameraPhotoFormat, companions, discoveredWifiAddress, live, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "./camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, live, lowerBound, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "./camera.js";
 import { cameraModels } from "./catalog.js";
 
 const invoke = window.__TAURI__.core.invoke;
@@ -182,6 +182,8 @@ function render() {
   const max = durability?.[0];
   const count = manual === null ? reading?.count : { value: manual, kind: "Mechanical", isUpperBound: false };
   const score = usage(count, max);
+  const reported = reportedCount(reading);
+  const showReported = Boolean(reported && count?.kind === "Mechanical" && (!count.isUpperBound || count.value === 0));
   const zone = score?.zone;
   const ratio = count?.isUpperBound ? Math.ceil((score?.ratio ?? 0) * 1000) / 1000 : Math.floor((score?.ratio ?? 0) * 1000) / 1000;
   const displayedPercent = score ? (count.isUpperBound && count.value > 0 ? "≤ " : "") + percent(ratio, 1) : "";
@@ -197,6 +199,7 @@ function render() {
   showReadingValue("battery", battery, missing, batteryLow ? "" : "ltr");
   text("source", !reading ? "—" : manual !== null ? t("ManualCount")
     : isManualModel ? t("ManualSelection") : reading.source === "Wifi" ? "Wi-Fi" : reading.source.toUpperCase());
+  visible("usb-storage-read-only", reading?.source === "Usb" && Boolean(reading.storageIssues & 2));
   visible("rating-row", Boolean(durability));
   if (durability) {
     const reference = new URL(durability[1]);
@@ -212,10 +215,20 @@ function render() {
   el("zone").parentElement.style.setProperty("--zone-color", "var(--" + (swatches[zone] ?? "muted") + ")");
   el("marker").style.setProperty("--ratio", Math.min(100, (score?.ratio ?? 0) * 100) + "%");
   visible("marker", Boolean(score));
-  let note = t(score ? "UsageBenchmark" : !reading || (isManualModel && !count) ? "UsageComparison"
+  visible("scale", !showReported);
+  visible("usage-legend", !showReported);
+  visible("reported-usage-row", showReported);
+  el("reported-usage-link").removeAttribute("href");
+  let note = t(score ? "UsageBenchmark" : !count && hasLensShutter(reading) ? "UsageLensShutter"
+    : !reading || (isManualModel && !count) ? "UsageComparison"
     : count?.kind === "Unspecified" ? "UsageUnspecified" : count?.kind === "Image" ? "UsageImageCount"
     : !count ? isLive ? "NoUsbCount" : "PhotoCountUnavailable" : "UsageNeedsRating");
-  if (count?.isUpperBound && count.value > 0) {
+  if (showReported) {
+    const [cycles, source, sampleSize] = reported;
+    text("zone", t(sampleSize ? "ReportedMedianUsage" : "ReportedUsage", percent(count.value / cycles)));
+    note = sampleSize ? t("ReportedMedianUsageNote", cycles, sampleSize) : t("ReportedUsageNote", cycles);
+    el("reported-usage-link").href = source;
+  } else if (count?.isUpperBound && count.value > 0) {
     note = t("CountRange", lowerBound(count), count.value);
     if (!max) note += " " + t("UsageNeedsRating");
     else if (!score) note += " " + t("RangeSpansZones");
@@ -227,20 +240,21 @@ function render() {
   renderIssues(reading, zone, displayedPercent, battery);
   const { mobile, desktop } = companions(reading);
   renderCompanionApps(mobile, desktop);
+  const useFujifilmXApp = mobile.some(app => app.mechanical);
   const fuji = reading?.maker.toLowerCase().startsWith("fujifilm");
   const exact = reading?.count?.kind === "Mechanical" && (!reading.count.isUpperBound || reading.count.value === 0);
-  const allowManual = Boolean((max || fuji) && !exact);
+  const allowManual = Boolean((max || reported || fuji) && !exact);
   const photoFormat = reading?.source === "Usb" && !reading.count ? cameraPhotoFormat(reading) : null;
   visible("manual-form", allowManual);
   visible("reset-count", manual !== null);
-  const helpTitle = !reading ? "ConnectTitle" : allowManual && (!photoFormat || mobile?.mechanical) ? "ManualTitle"
+  const helpTitle = !reading ? "ConnectTitle" : allowManual && (!photoFormat || useFujifilmXApp) ? "ManualTitle"
     : isManualModel ? "CameraModelLabel" : null;
   text("help-title", helpTitle ? t(helpTitle) : "");
   visible("help-title", Boolean(helpTitle));
   let help;
   if (helpOverride) help = t(...helpOverride);
   else if (!reading) help = t("ConnectHelp", t("Scan"), t("OpenPhoto")) + " " + t("PhotoFormatsHelp");
-  else if (allowManual && mobile?.mechanical) help = t("FujifilmManualHelp");
+  else if (allowManual && useFujifilmXApp) help = t("FujifilmManualHelp");
   else if (isManualModel) help = t("ManualModelHelp") + (allowManual ? " " + t("ManualHelp") : "");
   else if (photoFormat) help = t("UsbPhotoHelp", photoFormat, t("Scan"), t("OpenPhoto")) + (allowManual ? " " + t("ManualHelp") : "");
   else help = allowManual ? t("ManualHelp") : "";
@@ -307,7 +321,7 @@ function renderIssues(reading, zone, displayedPercent, battery) {
     } else add(t("CameraErrorUnknown", hex), t("FixUnknownCameraError"), true);
   }
   const issues = [
-    [1, "StorageFull", "FixStorageFull"], [2, "StorageReadOnly", "FixStorageReadOnly"],
+    [1, "StorageFull", "FixStorageFull"],
     [4, "StorageUnavailable", "FixReseatStorage"], [8, "StorageBusy", "FixStorageBusy"],
     [16, "StorageUnformatted", "FixStorageUnformatted"], [32, "StorageAccessError", "FixReseatStorage"],
   ];
@@ -320,40 +334,45 @@ function renderIssues(reading, zone, displayedPercent, battery) {
   if (live(reading) && report.comparison?.lastDecrease) add(t("IssueShutterCountDecreased"), t("FixShutterCountDecreased"), true);
 }
 
-function appendLink(row, label, url, accessibleLabel = label) {
+function appendLink(row, label, url, destination) {
   if (!url) return;
   const link = document.createElement("a");
   link.href = url;
   link.dir = "auto";
   link.textContent = label;
-  link.setAttribute("aria-label", accessibleLabel);
+  link.title = destination;
+  link.setAttribute("aria-label", `${label} — ${destination}`);
   row.append(link);
 }
 
 function renderCompanionApps(mobile, desktop) {
-  visible("companions", Boolean(mobile || desktop.length));
+  visible("companions", Boolean(mobile.length || desktop.length));
   const list = el("app-list");
   list.replaceChildren();
-  if (mobile) {
+  const webpageLink = t("WebpageLink");
+  function addRow(app) {
     const row = document.createElement("div");
-    row.className = "app-row";
-    if (mobile.name) row.append(paragraph(mobile.name));
-    appendLink(row, "App Store", mobile.apple);
-    appendLink(row, "Google Play", mobile.google);
-    appendLink(row, t("CheckAppCompatibility"), mobile.compatibility);
+    if (app.name) row.append(paragraph(app.name));
+    if (app.purpose) row.append(paragraph(t(app.purpose), "muted"));
+    const links = document.createElement("div");
+    links.className = "app-links";
+    row.append(links);
     list.append(row);
-    if (!mobile.compatibility && !mobile.mechanical) list.append(paragraph(t("CompanionPhotoTransfer"), "muted"));
+    return links;
+  }
+  for (const app of mobile) {
+    const links = addRow(app);
+    appendLink(links, webpageLink, app.apple, `${app.name} (App Store)`);
+    appendLink(links, webpageLink, app.google, `${app.name} (Google Play)`);
+    appendLink(links, webpageLink, app.compatibility, t("CheckAppCompatibility"));
   }
   const isMac = preferences.platform === "macOS";
-  const webpageLink = t("WebpageLink");
   for (const app of desktop) {
-    const row = document.createElement("div");
-    row.className = "app-row";
-    row.append(paragraph(app.name));
-    if (!isMac) appendLink(row, "Windows", app.windows, app.name + " — Windows");
-    appendLink(row, webpageLink, app.macOS, `${webpageLink} — ${app.name} (macOS)`);
-    if (isMac && !app.macOS) row.append(paragraph(t("CompanionPlatformOnly", "Windows"), "muted"));
-    list.append(row);
+    const links = addRow(app);
+    const sharedPage = app.windows === app.macOS;
+    if (!isMac && !sharedPage) appendLink(links, webpageLink, app.windows, `${app.name} (Windows)`);
+    appendLink(links, webpageLink, app.macOS, sharedPage ? app.name : `${app.name} (macOS)`);
+    if (!app.windows || !app.macOS) links.append(paragraph(t("CompanionPlatformOnly", app.macOS ? "macOS" : "Windows"), "muted"));
   }
 }
 
@@ -712,9 +731,19 @@ el("usage-form").addEventListener("submit", event => {
   render();
 });
 
+const manualCount = el("manual-count");
+manualCount.addEventListener("beforeinput", event => {
+  if (event.data === null) return;
+  const selectedLength = manualCount.selectionEnd - manualCount.selectionStart;
+  if (manualCount.value.length - selectedLength + event.data.length > manualCount.maxLength) {
+    event.preventDefault();
+  }
+});
+
 el("manual-form").addEventListener("submit", event => {
   event.preventDefault();
-  const value = parseManualCount(el("manual-count").value);
+  const input = manualCount.value;
+  const value = input.length <= manualCount.maxLength ? parseManualCount(input) : null;
   visible("manual-error", value === null);
   if (value === null) {
     text("manual-error", t("InvalidCount"));

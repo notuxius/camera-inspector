@@ -250,8 +250,7 @@ p { margin: .45rem 0; }
 .issue-list, #app-list { display: grid; gap: 9px; }
 .issue-list p, #app-list p { margin: 0; }
 .issue-list .problem { color: var(--error); font-weight: 600; }
-.app-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
-.app-row a { overflow-wrap: anywhere; }
+.app-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
 .manual { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .manual input { width: 12ch; text-align: end; }
 #manual-error { flex-basis: 100%; }

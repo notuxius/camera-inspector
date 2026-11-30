@@ -3,13 +3,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { cameraModels } from "../ui/catalog.js";
-import { cameraPhotoFormat, companions, discoveredWifiAddress, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "../ui/camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, lowerBound, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
   assert.equal(parseManualCount("৮৭০০০"), 87000);
   assert.equal(parseManualCount(" ٤٢ "), 42);
   assert.equal(parseManualCount("4294967295"), 4294967295);
   for (const bad of ["", "-1", "4,000", "1.5", "4294967296"]) assert.equal(parseManualCount(bad), null);
+  const html = readFileSync(new URL("../ui/index.html", import.meta.url), "utf8");
+  assert.match(html, /<input id="manual-count"[^>]+maxlength="10"/);
 });
 
 test("service durations accept total hours and localized minutes without treating blanks as zero", () => {
@@ -35,9 +37,15 @@ test("keeps firmware-sensitive and platform-specific companion apps", () => {
   const canon = companions({ maker: "Canon", model: "Canon EOS 5D Mark III", source: "Usb" });
   assert.equal(canon.desktop.find(app => app.name === "ShutterCheck").windows, null);
   assert.ok(canon.desktop.find(app => app.name === "ShutterCheck").macOS.startsWith("https://"));
-  assert.equal(companions({ maker: "Fujifilm", model: "Fujifilm X-E5" }).mobile.mechanical, true);
-  assert.ok(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "4.0", source: "Arw" }).mobile.compatibility);
-  assert.equal(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "Ver. 4.0", source: "Usb" }).mobile.name, "Creators’ App");
+  assert.equal(companions({ maker: "Fujifilm", model: "Fujifilm X-E5" }).mobile[0].mechanical, true);
+  assert.ok(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "4.0", source: "Arw" }).mobile[0].compatibility);
+  assert.equal(companions({ maker: "Sony", model: "Sony ILCE-7M4", firmware: "Ver. 4.0", source: "Usb" }).mobile[0].name, "Creators’ App");
+  const nikon = companions({ maker: "NIKON CORPORATION", model: "NIKON D750" });
+  assert.deepEqual(nikon.mobile.map(app => [app.name, Boolean(app.apple), Boolean(app.google)]), [
+    ["SnapBridge", false, true], ["Wireless Mobile Utility", true, false],
+  ]);
+  const pentax = companions({ maker: "Ricoh", model: "PENTAX K-3 Mark III Monochrome" });
+  assert.match(pentax.desktop.find(app => app.name === "IMAGE Transmitter 2").macOS, /image_transmitter2_mac/);
 });
 
 test("older cameras are selectable and use model-specific ratings and companion apps", () => {
@@ -47,12 +55,26 @@ test("older cameras are selectable and use model-specific ratings and companion 
   ]) assert.ok(cameraModels[maker].includes(model), model);
   assert.equal(rating({ model: "Nikon D5300" })[0], 100000);
   assert.equal(rating({ model: "Nikon D700" })[0], 150000);
-  assert.equal(companions({ maker: "Canon", model: "Canon EOS Kiss M" }).mobile.name, "Canon Camera Connect");
+  assert.equal(companions({ maker: "Canon", model: "Canon EOS Kiss M" }).mobile[0].name, "Canon Camera Connect");
   for (const [model, firmware] of [["X-T3", "5.00"], ["X-T4", "2.00"], ["X100V", "3.00"]]) {
     const reading = { maker: "Fujifilm", model };
-    assert.ok(companions(reading).mobile.compatibility);
-    assert.ok(companions({ ...reading, firmware }).mobile.apple);
+    assert.ok(companions(reading).mobile[0].compatibility);
+    assert.ok(companions({ ...reading, firmware }).mobile[0].apple);
   }
+});
+
+test("manufacturer ratings and owner reports follow model aliases", () => {
+  assert.equal(rating({ maker: "Panasonic", model: "DC-GH5" })[0], 200000);
+  assert.equal(rating({ maker: "Ricoh", model: "PENTAX K-3 Mark III" })[0], 300000);
+  assert.equal(rating({ maker: "Sony", model: "Sony α6700" })[0], 200000);
+  assert.equal(reportedCount({ maker: "Canon", model: "Canon EOS Rebel SL1" })[0], 46120);
+  assert.deepEqual(reportedCount({ maker: "Sony", model: "ILCE-7M4" }),
+    reportedCount({ maker: "Sony", model: "α7 IV" }));
+  assert.equal(reportedCount({ maker: "Sony", model: "α7 IV" })[2], 613);
+  assert.equal(reportedCount({ maker: "Sony", model: "α6700" }), null);
+  assert.ok(cameraModels.Leica.includes("M8"));
+  assert.ok(cameraModels.Fujifilm.includes("X-H2S"));
+  assert.equal(hasLensShutter({ maker: "Hasselblad", model: "907X & CFV 100C" }), true);
 });
 
 test("Dark and Slate keep their palette preference keys", () => {
