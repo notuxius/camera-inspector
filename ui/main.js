@@ -340,8 +340,10 @@ function appendLink(row, label, url, destination, platforms) {
   link.href = url;
   link.dir = "auto";
   link.textContent = label;
-  link.title = destination;
-  link.setAttribute("aria-label", `${label} — ${destination}`);
+  if (destination) {
+    link.title = destination;
+    link.setAttribute("aria-label", `${label} — ${destination}`);
+  }
   if (!platforms) {
     row.append(link);
     return;
@@ -369,9 +371,9 @@ function renderCompanionApps(mobile, desktop) {
   }
   for (const app of mobile) {
     const links = addRow(app);
-    appendLink(links, webpageLink, app.apple, `${app.name} (App Store)`);
-    appendLink(links, webpageLink, app.google, `${app.name} (Google Play)`);
-    appendLink(links, webpageLink, app.compatibility, t("CheckAppCompatibility"));
+    appendLink(links, "App Store", app.apple, app.name);
+    appendLink(links, "Google Play", app.google, app.name);
+    appendLink(links, t("CheckAppCompatibility"), app.compatibility, app.name);
   }
   const isMac = preferences.platform === "macOS";
   for (const app of desktop) {
