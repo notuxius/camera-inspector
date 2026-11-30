@@ -165,6 +165,7 @@ pub fn read(camera: Device) -> io::Result<Reading> {
             canon::read_eos(&mut session, &mut reading, None, canon_model.is_some())?;
         } else {
             usb::read_status(&mut session, &mut reading, vendor)?;
+            usb::read_lumix_usage(&mut session, &mut reading, vendor)?;
         }
         if reading.storage_issues.is_none() {
             reading.storage_issues = usb::read_storage(&mut session, vendor)?;

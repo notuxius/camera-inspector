@@ -94,6 +94,14 @@ export function parseManualCount(text) {
   return /^\d+$/.test(digits) && Number.isSafeInteger(count) && count <= 0xFFFFFFFF ? count : null;
 }
 
+export function parseUsageDuration(text) {
+  const parts = text.trim().split(":");
+  if (parts.length !== 2 || !/^\p{Nd}{2}$/u.test(parts[1])) return null;
+  const hours = parseManualCount(parts[0]);
+  const minutes = parseManualCount(parts[1]);
+  return hours != null && minutes != null && minutes < 60 ? hours * 60 + minutes : null;
+}
+
 export function validAddress(input) {
   const parts = input.trim().split(".");
   return parts.length === 4 && parts.every(part => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255)

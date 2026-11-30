@@ -556,5 +556,6 @@ mod tests {
         assert_eq!(reading.device_error_code, Some(0));
         assert_eq!(reading.count.unwrap().value, 87_000);
         assert!(reading.count.unwrap().is_upper_bound);
+        assert_eq!(reading.total_shutter_bound, Some(100_000));
     }
 }

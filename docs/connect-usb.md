@@ -22,4 +22,4 @@
 
 - **No USB camera found**. Try another data cable and another USB port on the computer. If the camera only charges or appears as a removable drive, check its USB mode. Reconnect and scan again.
 - **Camera could not be opened**. Wake the camera and close any other program using it. If a wireless session is active, end it on the camera before reconnecting the USB cable.
-- **Connected, but the shutter count is blank**. Check what your model can report. For supported Nikon, Fujifilm, Sony, and Pentax files, select **Open original photo** and choose an unedited photo from the camera to check for a saved counter. [Brand support](../README.md#brand-support) · [Original-photo counters](../README.md#original-photo-counters)
+- **Connected, but the shutter count is blank**. Check what your model can report. For supported Nikon, Fujifilm, Sony, Pentax, and Ricoh files, select **Open original photo** and choose an unedited photo from the camera to check for a saved counter. [Brand support](../README.md#brand-support) · [Original-photo counters](../README.md#original-photo-counters)

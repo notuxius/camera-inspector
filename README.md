@@ -43,7 +43,7 @@ Automatic discovery refreshes while the Wi-Fi dialog is open and accepts Canon E
 
 Select **Choose camera model** to see the supported model's durability rating and companion apps without connecting a camera. Enter a verified mechanical shutter count where supported. A successful scan or photo import replaces the selection. To clear it, reopen the picker and select **Clear selection**.
 
-The **Language** and **Theme** settings both default to **System**. Camera Inspector follows the system display language and app color settings, using English if the display language is unavailable. You can also choose a specific language or select **Light** or **Dark** and Camera Inspector will remember your choices. The **About** section in Settings shows the installed version and links to supported cameras and the release list.
+The **Language** and **Theme** settings both default to **System**. Camera Inspector follows the system display language and app color settings, using English if the display language is unavailable. Settings offers three light themes (**Light**, **Paper**, **Sage**) and three dark themes (**Dark**, **Graphite**, **Darkroom**). Camera Inspector applies themes immediately and remembers your choices. The **About** section in Settings shows the installed version and links to supported cameras and the release list.
 
 Camera Inspector restores the dashboard window's size and position when you reopen it. The Windows installer and uninstaller keep saved settings and Wi-Fi pairing by default. Select **Reset settings** to clear the language, theme, and window position. Select **Reset Wi-Fi pairing identity** to clear the identity used by your paired cameras. You can select either option or both. Shutter history is kept.
 
@@ -68,6 +68,14 @@ For the Fujifilm X-E5, install **FUJIFILM XApp** from the dashboard links, pair 
 The first live scan with a serial number and shutter count saves a baseline on this computer. USB and Wi-Fi scans share history when the camera model, serial number, and Canon counter match. The dashboard shows whether the count changed and remembers the most recent decrease. History is stored in `%LOCALAPPDATA%\Camera Info\Shutter History` on Windows and `~/Library/Application Support/Camera Inspector/Shutter History` on macOS.
 
 A decrease can also follow a shutter replacement. To investigate a change from before the first scan, compare with an earlier reading or service report for the same camera and counter. On bodies that report in thousands, a reading of `≤ 12,000` represents 11,001 through 12,000 actuations. A range can stay the same while the shutter is used. A range crossing a usage threshold leaves the zone unassigned.
+
+## Camera usage
+
+**Camera usage** shows the total shutter count when a supported Canon EOS reports the combined counter over USB or Wi-Fi. The total keeps Canon’s 1,000-actuation upper-bound notation. USB reads also show the mirror counter for the EOS 5D Mark IV on firmware 1.2.1. Tornado EOS also documents other service data, including error history. [Canon EOS R8 field tests](https://github.com/DigitalN/Open-Shutter-Count/blob/main/docs/R8-PROGRESS.md#status-2026-11-05) · [5D Mark IV capture](https://github.com/mvisonneau/openshuttercounter/blob/main/docs/PROTOCOL.md#mpu-address-map) · [Tornado EOS](https://tornadosw.com/tornado-eos.php)
+
+On Windows, USB scans can read the mechanical shutter count and the combined power-on and wake counter on five LUMIX model and firmware pairs. Select **PC(Tether)** for the DC-S1RM2 (1.5), DC-S1M2 (1.4), DC-S5M2 (3.7), or DC-S5 (2.9). Select **LUMIX Lab** for the DC-L10 (1.2). The combined counter can advance when the camera wakes from sleep. [LUMIX Usage Board hardware results](https://github.com/BieupHieut/LUMIX-Usage-Info/blob/main/docs/CAMERA_SUPPORT.md)
+
+Use **Enter service readings** to add the number of power-ons, clips recorded, total powered-on time, or recording time from a camera status screen or service report. These values are labeled **entered** and apply to the current reading until you load a new one. Enter durations as hours and minutes. Unknown values show **Not read**. Some Panasonic camcorders track both powered-on time and recording time. FUJIFILM XApp lists recording time for the period tracked by its Activity feature. [Panasonic operation history](https://www.panasonic.com/uk/consumer/eu-data-act/dsc.html) · [FUJIFILM XApp Activity](https://www.fujifilm-x.com/en-us/products/software/xapp/)
 
 ## Original-photo counters
 
@@ -140,7 +148,7 @@ See the [backlog](BACKLOG.md) for validation and implementation plans.
 | **Fujifilm X half and Sony α9 III** | USB metadata |
 | **Pentax:** K-3 Mark III, K-3 Mark III Monochrome, KF, K-1 Mark II and other Pentax bodies | USB metadata and a counter where the original PEF or DNG contains a supported MakerNote |
 | **Ricoh:** GR III, GR IIIx, GR IV and their supported variants | USB metadata and the camera-reported count from compatible original DNG or JPEG files. [Ricoh MakerNote layout](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/MakerNotes.pm#L897-L906) |
-| **Panasonic Lumix:** S1RII, S1II, S1IIE, S5II, S5IIX, G9 II, GH7 and other Lumix bodies | USB metadata |
+| **Panasonic Lumix:** S1RII, S1II, S1IIE, S5II, S5IIX, G9 II, GH7 and other Lumix bodies | USB metadata, with shutter and power/wake counts on [five Windows USB model and firmware pairs](#camera-usage) |
 | **OM System and Olympus:** OM-1 Mark II, OM-3, OM-5 Mark II, E-M1 Mark III, PEN-F and other OM/Olympus bodies | USB metadata |
 | **Leica:** M11, M EV1, Q3, Q3 43, Q3 Monochrom, SL3, SL3-S | USB metadata |
 | **Hasselblad:** X1D II 50C, X2D 100C, X2D II 100C, 907X & CFV 100C | USB metadata |

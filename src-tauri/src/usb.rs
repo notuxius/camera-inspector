@@ -1,6 +1,6 @@
 
-use crate::camera::{ErrorSource, Reading};
-use crate::ptp::{le16, le32, le64, Direction, Transport, GET_PROPERTY};
+use crate::camera::{CountKind, ErrorSource, Reading, ShutterCount, Source};
+use crate::ptp::{le16, le32, le64, DeviceInfo, Direction, Transport, GET_DEVICE_INFO, GET_PROPERTY};
 use std::io;
 
 pub const FULL: u8 = 1;
@@ -9,6 +9,71 @@ pub const UNAVAILABLE: u8 = 4;
 pub const BUSY: u8 = 8;
 pub const UNFORMATTED: u8 = 16;
 pub const ACCESS_ERROR: u8 = 32;
+
+const LUMIX_GET_SETUP_INFO: u16 = 0x9414;
+const LUMIX_USAGE_REQUEST: u32 = 0x15C00010;
+const LUMIX_USAGE_REPLY: u32 = 0x15C00011;
+
+pub fn read_lumix_usage(transport: &mut impl Transport, reading: &mut Reading, vendor: u16) -> io::Result<()> {
+    if vendor != 0x04da {
+        return Ok(());
+    }
+    let optional_read = |transport: &mut _, operation, args: &[u32]| {
+        match Transport::read(transport, operation, args) {
+            Err(error) if error.kind() != io::ErrorKind::NotConnected => Ok(None),
+            reply => reply,
+        }
+    };
+    let Some(info) = optional_read(transport, GET_DEVICE_INFO, &[])?
+        .and_then(|data| DeviceInfo::parse(&data, Source::Usb).ok()) else { return Ok(()) };
+    let model = info.reading.model.to_ascii_uppercase();
+    let firmware = info.reading.firmware.as_deref().unwrap_or_default().to_ascii_lowercase();
+    let firmware = firmware.strip_prefix("ver.").or_else(|| firmware.strip_prefix('v'))
+        .unwrap_or(&firmware).trim();
+    let expected = match model.as_str() {
+        "DC-S1RM2" => ["1.5", "1.50"],
+        "DC-S5M2" => ["3.7", "3.70"],
+        "DC-S5" => ["2.9", "2.90"],
+        "DC-L10" => ["1.2", "1.20"],
+        "DC-S1M2" => ["1.4", "1.40"],
+        _ => return Ok(()),
+    };
+    // LUMERIAN hardware results establish the meanings for these model and firmware pairs.
+    if !expected.contains(&firmware) || !info.operations.contains(&LUMIX_GET_SETUP_INFO) {
+        return Ok(());
+    }
+    let Some(data) = optional_read(transport, LUMIX_GET_SETUP_INFO, &[LUMIX_USAGE_REQUEST])? else {
+        return Ok(());
+    };
+    if let Some((power_wake, shutter)) = lumix_counters(&data, model == "DC-L10") {
+        reading.power_wake_count = (power_wake != u32::MAX).then_some(power_wake);
+        reading.count = (shutter != u32::MAX)
+            .then(|| ShutterCount::live(shutter, CountKind::Mechanical, LUMIX_USAGE_REPLY, false));
+        reading.model = info.reading.model;
+        reading.firmware = info.reading.firmware;
+        reading.serial = info.reading.serial.or_else(|| reading.serial.take());
+        if reading.maker == "—" && info.reading.maker != "—" {
+            reading.maker = info.reading.maker;
+        }
+    }
+    Ok(())
+}
+
+fn lumix_counters(mut data: &[u8], exact_size: bool) -> Option<(u32, u32)> {
+    let mut counters = None;
+    while !data.is_empty() {
+        let (header, remainder) = data.split_at_checked(8)?;
+        let (payload, remainder) = remainder.split_at_checked(le32(&header[4..]) as usize)?;
+        if le32(header) == LUMIX_USAGE_REPLY {
+            if counters.is_some() || payload.len() < 146 || (exact_size && payload.len() != 146) {
+                return None;
+            }
+            counters = Some((le32(&payload[128..]), le32(&payload[132..])));
+        }
+        data = remainder;
+    }
+    counters
+}
 
 pub fn read_status(
     transport: &mut impl Transport, reading: &mut Reading, vendor: u16,

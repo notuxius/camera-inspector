@@ -2,7 +2,7 @@
 use camera_inspector::{
     camera::{CountKind, Reading, ShutterCount, Source},
     canon::{self, LEGACY_PROPERTY, RELEASE_PROPERTY},
-    ptp::{Direction, Reply, Transport, OK},
+    ptp::{Direction, Reply, Transport, GET_DEVICE_INFO, OK},
     usb,
 };
 use std::{collections::VecDeque, io};
@@ -40,7 +40,11 @@ impl Transport for Camera {
                     2
                 } else if bytes.starts_with(b"MonReadAndGetData\0") {
                     assert_eq!(bytes.len(), 86);
-                    3
+                    match &bytes[46..50] {
+                        [0x01, 0x10, 0, 0] => 3,
+                        [0x0b, 0x10, 0, 0] => 5,
+                        _ => panic!("unexpected monitor address"),
+                    }
                 } else {
                     assert!(bytes.starts_with(b"MonClose\0"));
                     assert_eq!(bytes.len(), 37);
@@ -128,6 +132,7 @@ fn emulates_all_twenty_five_canon_routes_at_the_ptp_boundary() {
         canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
         transport.complete();
         assert_eq!(reading.count, Some(ShutterCount::live(250_000, CountKind::Mechanical, RELEASE_PROPERTY, true)));
+        assert_eq!(reading.total_shutter_bound, Some(251_000));
     }
 }
 
@@ -159,6 +164,69 @@ fn canon_usb_drains_and_retries_a_busy_shutter_property_once() {
         assert_eq!(reading.value, expected);
         assert_eq!(reading.is_upper_bound, expected == 250_000);
     }
+}
+
+#[test]
+fn reads_the_mirror_counter_in_the_confirmed_canon_monitor_session() {
+    let mut reading = camera(0x3281);
+    reading.firmware = Some("1.2.1".into());
+    let mut transport = Camera::expect(vec![
+        monitor(0, 2, OK), monitor(1, 3, OK),
+        read(0x9053, &[0, 0, 1], Some(vec![0, 102, 0, 0, 0, 0, 0, 0, 242, 0])),
+        monitor(1, 5, OK),
+        read(0x9053, &[0, 0, 1], Some(vec![0, 102, 0, 0, 0, 0, 0, 16, 0, 0])),
+        monitor(0, 4, OK),
+    ]);
+    canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
+    transport.complete();
+    assert_eq!(reading.count.unwrap().value, 26_354);
+    assert_eq!(reading.mirror_actuations, Some(26_128));
+}
+
+fn lumix_device_info(model: &str, firmware: &str, operations: &[u16]) -> Vec<u8> {
+    let mut data = vec![0; 11];
+    data.extend((operations.len() as u32).to_le_bytes());
+    data.extend(operations.iter().flat_map(|&op| op.to_le_bytes()));
+    data.extend([0; 16]);
+    for field in ["Panasonic", model, firmware, "TEST123"] {
+        data.push((field.len() + 1) as u8);
+        data.extend(field.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+    }
+    data
+}
+
+#[test]
+fn lumix_usage_requires_confirmed_device_info_and_a_complete_unique_reply() {
+    let mut reply = vec![0; 154];
+    reply[..4].copy_from_slice(&0x15C00011u32.to_le_bytes());
+    reply[4..8].copy_from_slice(&146u32.to_le_bytes());
+    reply[136..140].copy_from_slice(&0u32.to_le_bytes());
+    reply[140..144].copy_from_slice(&11_502u32.to_le_bytes());
+    for (model, firmware, operations, body, valid) in [
+        ("DC-S5M2", "Ver. 3.70", &[0x9414][..], Some(reply.clone()), true),
+        ("DC-L10", "1.2", &[0x9414][..], Some(reply.clone()), true),
+        ("DC-S5M2", "3.7", &[0x9414][..], Some(reply[..153].to_vec()), false),
+        ("DC-S5M2", "3.7", &[0x9414][..], Some([&reply[..], &reply[..]].concat()), false),
+        ("DC-S5M2", "3.8", &[0x9414][..], None, false),
+        ("DC-S5M2", "3.7", &[][..], None, false),
+        ("DC-GH7", "3.7", &[0x9414][..], None, false),
+    ] {
+        let mut steps = vec![read(GET_DEVICE_INFO, &[], Some(lumix_device_info(model, firmware, operations)))];
+        if let Some(body) = body {
+            steps.push(read(0x9414, &[0x15C00010], Some(body)));
+        }
+        let mut transport = Camera::expect(steps);
+        let mut reading = Reading::new("Lumix camera".into(), "Panasonic".into(), Source::Usb);
+        usb::read_lumix_usage(&mut transport, &mut reading, 0x04da).unwrap();
+        transport.complete();
+        assert_eq!(reading.power_wake_count, valid.then_some(0));
+        assert_eq!(reading.count.map(|count| count.value), valid.then_some(11_502));
+    }
+    let mut transport = Camera::expect(vec![]);
+    let mut reading = Reading::new("DC-S5M2".into(), "Panasonic".into(), Source::Usb);
+    usb::read_lumix_usage(&mut transport, &mut reading, 0x04a9).unwrap();
+    transport.complete();
+    assert!(reading.power_wake_count.is_none());
 }
 
 #[test]

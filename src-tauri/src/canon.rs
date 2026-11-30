@@ -6,6 +6,7 @@ use std::{io, thread, time::Duration};
 pub const LEGACY_PROPERTY: u32 = 0xD1AC;
 pub const RELEASE_PROPERTY: u32 = 0xD167;
 const MONITOR_ADDRESS: u32 = 0x1001;
+const MIRROR_ADDRESS: u32 = 0x100B;
 const RELEASE_STEP: u32 = 1000;
 const SET_REMOTE_MODE: u16 = 0x9114;
 const SET_EVENT_MODE: u16 = 0x9115;
@@ -85,31 +86,31 @@ pub fn protocol_for(model: &str) -> Protocol {
     }
 }
 
-pub fn decode_release(data: &[u8]) -> Option<ShutterCount> {
+fn decode_release(data: &[u8]) -> Option<(ShutterCount, u32)> {
     if data.len() != 16 || le32(data) != 16 || le32(&data[4..]) != 1 {
         return None;
     }
     let mechanical = le32(&data[8..]);
     let total = le32(&data[12..]);
     (mechanical <= total && mechanical % RELEASE_STEP == 0 && total % RELEASE_STEP == 0)
-        .then(|| ShutterCount::live(mechanical, CountKind::Mechanical, RELEASE_PROPERTY, true))
+        .then(|| (ShutterCount::live(mechanical, CountKind::Mechanical, RELEASE_PROPERTY, true), total))
 }
 
-pub fn decode_monitor(data: &[u8]) -> Option<ShutterCount> {
+fn decode_monitor(data: &[u8]) -> Option<u32> {
     if data.len() != 10 {
         return None;
     }
     let high = u32::from(u16::from_be_bytes([data[0], data[1]]));
     let mut low = data[2..].iter().copied().filter(|byte| *byte != 0);
     let value = (high << 8) | u32::from(low.next().unwrap_or_default());
-    low.next().is_none().then(|| ShutterCount::live(value, CountKind::Mechanical, MONITOR_ADDRESS, false))
+    low.next().is_none().then_some(value)
 }
 
 struct Events {
     protocol: Protocol,
     legacy: Option<u32>,
     scalar_release: Option<u32>,
-    mechanical_release: Option<ShutterCount>,
+    release: Option<(ShutterCount, u32)>,
     error: Option<u32>,
     battery: Option<BatteryLevel>,
 }
@@ -148,7 +149,7 @@ impl Events {
                         _ => {}
                     }
                 } else if property == RELEASE_PROPERTY && self.protocol == Protocol::Release {
-                    self.mechanical_release = decode_release(payload).or(self.mechanical_release);
+                    self.release = decode_release(payload).or(self.release);
                 }
             }
             data = &data[size..];
@@ -156,11 +157,12 @@ impl Events {
     }
 
     fn has_mechanical(&self) -> bool {
-        self.mechanical_release.is_some() || (self.protocol == Protocol::Legacy && self.legacy.is_some())
+        self.release.is_some() || (self.protocol == Protocol::Legacy && self.legacy.is_some())
     }
 
     fn apply(self, reading: &mut Reading, wifi: bool) {
-        reading.count = self.mechanical_release
+        reading.total_shutter_bound = self.release.map(|(_, total)| total);
+        reading.count = self.release.map(|(mechanical, _)| mechanical)
             .or_else(|| self.legacy.map(|value| ShutterCount::live(
                 value,
                 if self.protocol == Protocol::Legacy { CountKind::Mechanical } else { CountKind::Unspecified },
@@ -190,8 +192,14 @@ pub fn read_eos(
     let supports = |operation| advertised_operations.is_none_or(|ops| ops.contains(&operation));
     let protocol = protocol_for(&reading.model);
     if !wifi && identified_usb_model && protocol == Protocol::Monitor {
-        if let Some(count) = read_monitor(transport)? {
-            reading.count = Some(count);
+        // The mirror address is confirmed by controlled captures on this body and firmware.
+        let model = model_key(&reading.model);
+        let firmware = reading.firmware.as_deref().unwrap_or_default().trim();
+        let read_mirror = model == "EOS5DMARKIV" && matches!(firmware, "1.2.1" | "Ver. 1.2.1");
+        let (shutter, mirror) = read_monitor(transport, read_mirror)?;
+        if let Some(shutter) = shutter {
+            reading.count = Some(ShutterCount::live(shutter, CountKind::Mechanical, MONITOR_ADDRESS, false));
+            reading.mirror_actuations = mirror;
             return Ok(());
         }
     }
@@ -202,7 +210,7 @@ pub fn read_eos(
         None
     };
     let mut report = Events {
-        protocol, legacy, scalar_release: None, mechanical_release: None, error: None, battery: None,
+        protocol, legacy, scalar_release: None, release: None, error: None, battery: None,
     };
     if (!wifi && legacy.is_some() && protocol != Protocol::Release)
         || !supports(GET_EVENT) || !supports(SET_EVENT_MODE)
@@ -284,7 +292,7 @@ fn poll(transport: &mut impl Transport, events: &mut Events, attempts: usize, wi
     Ok(())
 }
 
-fn read_monitor(transport: &mut impl Transport) -> io::Result<Option<ShutterCount>> {
+fn read_monitor(transport: &mut impl Transport, read_mirror: bool) -> io::Result<(Option<u32>, Option<u32>)> {
     let session_payload = |name: &[u8]| {
         let mut result = vec![0; name.len() + 4 + 24];
         result[..name.len()].copy_from_slice(name);
@@ -292,21 +300,18 @@ fn read_monitor(transport: &mut impl Transport) -> io::Result<Option<ShutterCoun
     };
     let open = session_payload(b"MonOpen\0");
     if transport.execute(SEND_MONITOR, &[0, 0], Direction::Out(&open))?.code != OK {
-        return Ok(None);
+        return Ok((None, None));
     }
     let result = (|| {
-        let name = b"MonReadAndGetData\0";
-        let mut command = vec![0; name.len() + 4 + 3 * 20 + 4];
-        command[..name.len()].copy_from_slice(name);
-        command[name.len()..name.len() + 4].copy_from_slice(&3u32.to_le_bytes());
-        for (record, argument) in command[name.len() + 4..].chunks_exact_mut(20).zip([2u32, MONITOR_ADDRESS, 10]) {
-            record[..4].copy_from_slice(&2u32.to_le_bytes());
-            record[4..8].copy_from_slice(&argument.to_le_bytes());
-        }
-        if transport.execute(SEND_MONITOR, &[0, 1], Direction::Out(&command))?.code != OK {
-            return Ok(None);
-        }
-        Ok(transport.read(READ_MONITOR, &[0, 0, 1])?.as_deref().and_then(decode_monitor))
+        let shutter = read_monitor_counter(transport, MONITOR_ADDRESS)?;
+        let mirror = match (shutter, read_mirror) {
+            (Some(shutter), true) => match read_monitor_counter(transport, MIRROR_ADDRESS) {
+                Err(error) if error.kind() == io::ErrorKind::NotConnected => return Err(error),
+                reply => reply.ok().flatten().filter(|&mirror| mirror <= shutter),
+            },
+            _ => None,
+        };
+        Ok((shutter, mirror))
     })();
     let disconnected = result.as_ref().is_err_and(|error: &io::Error| error.kind() == io::ErrorKind::NotConnected);
     if !disconnected {
@@ -316,21 +321,37 @@ fn read_monitor(transport: &mut impl Transport) -> io::Result<Option<ShutterCoun
     result
 }
 
+fn read_monitor_counter(transport: &mut impl Transport, address: u32) -> io::Result<Option<u32>> {
+    let name = b"MonReadAndGetData\0";
+    let mut command = vec![0; name.len() + 4 + 3 * 20 + 4];
+    command[..name.len()].copy_from_slice(name);
+    command[name.len()..name.len() + 4].copy_from_slice(&3u32.to_le_bytes());
+    for (record, argument) in command[name.len() + 4..].chunks_exact_mut(20).zip([2u32, address, 10]) {
+        record[..4].copy_from_slice(&2u32.to_le_bytes());
+        record[4..8].copy_from_slice(&argument.to_le_bytes());
+    }
+    if transport.execute(SEND_MONITOR, &[0, 1], Direction::Out(&command))?.code != OK {
+        return Ok(None);
+    }
+    Ok(transport.read(READ_MONITOR, &[0, 0, 1])?.as_deref().and_then(decode_monitor))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn decodes_known_monitor_capture_and_rejects_unknown_layout() {
-        assert_eq!(decode_monitor(&[2, 226, 124, 0, 0, 0, 0, 0, 0, 0]).unwrap().value, 189_052);
+        assert_eq!(decode_monitor(&[2, 226, 124, 0, 0, 0, 0, 0, 0, 0]), Some(189_052));
         assert!(decode_monitor(&[2, 226, 124, 1, 0, 0, 0, 0, 0, 0]).is_none());
     }
 
     #[test]
     fn distinguishes_an_upper_bound_from_scalar_counts() {
         let data = [16u32, 1, 87_000, 94_000].into_iter().flat_map(u32::to_le_bytes).collect::<Vec<_>>();
-        let count = decode_release(&data).unwrap();
+        let (count, total) = decode_release(&data).unwrap();
         assert_eq!(count.value, 87_000);
+        assert_eq!(total, 94_000);
         assert!(count.is_upper_bound);
         assert!(decode_release(&data[..15]).is_none());
         assert_eq!(protocol_for("Canon EOS Rebel T8i"), Protocol::Release);

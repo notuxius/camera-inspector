@@ -1,13 +1,21 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cameraPhotoFormat, companions, lowerBound, parseManualCount, rating, usage, validAddress } from "../ui/camera.js";
+import { cameraPhotoFormat, companions, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
   assert.equal(parseManualCount("৮৭০০০"), 87000);
   assert.equal(parseManualCount(" ٤٢ "), 42);
   assert.equal(parseManualCount("4294967295"), 4294967295);
   for (const bad of ["", "-1", "4,000", "1.5", "4294967296"]) assert.equal(parseManualCount(bad), null);
+});
+
+test("service durations accept total hours and localized minutes without treating blanks as zero", () => {
+  assert.equal(parseUsageDuration("0:00"), 0);
+  assert.equal(parseUsageDuration(" ١٢٥:٣٠ "), 7530);
+  for (const bad of ["", "0", "10:60", "10:1", "-1:00", "1:02:03", "4294967296:00"]) {
+    assert.equal(parseUsageDuration(bad), null);
+  }
 });
 
 test("usage preserves uncertain counts and threshold crossings", () => {

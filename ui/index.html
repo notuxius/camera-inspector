@@ -62,6 +62,22 @@
       </section>
     </div>
 
+    <section class="card" id="camera-use" hidden>
+      <div class="usage-heading">
+        <h2 data-tr="CameraUsage">Camera usage</h2>
+        <button type="button" id="edit-usage" data-tr="EnterUsageReadings">Enter service readings</button>
+      </div>
+      <dl class="details usage-details">
+        <div><dt data-tr="PowerOnCount">Power-on count</dt><dd id="usage-power"></dd></div>
+        <div><dt data-tr="VideoClipCount">Video clips recorded</dt><dd id="usage-clips"></dd></div>
+        <div><dt data-tr="PoweredOnTime">Total powered-on time</dt><dd id="usage-powered-time"></dd></div>
+        <div><dt data-tr="VideoRecordingTime">Total video recording time</dt><dd id="usage-recording-time"></dd></div>
+        <div id="power-wake-row" hidden><dt data-tr="PowerWakeCount">Power-on and wake count</dt><dd id="usage-power-wake"></dd></div>
+        <div id="shutter-total-row" hidden><dt data-tr="TotalShutterCount">Total shutter count</dt><dd id="usage-shutter-total"></dd></div>
+        <div id="mirror-count-row" hidden><dt data-tr="MirrorActuations">Mirror actuations</dt><dd id="usage-mirror"></dd></div>
+      </dl>
+    </section>
+
     <section class="card issues" id="issues" hidden>
       <h2 data-tr="CameraIssues">Camera issues</h2>
       <div class="issue-list" id="issue-list"></div>
@@ -84,6 +100,22 @@
       </form>
     </section>
   </main>
+
+  <dialog id="usage-dialog" aria-labelledby="usage-title">
+    <form id="usage-form">
+      <h2 id="usage-title" data-tr="EnterUsageReadings">Enter service readings</h2>
+      <p class="muted" data-tr="UsageReadingsHelp">Use totals for this camera from its status screen or a service report. Leave unknown fields blank. Enter times as hours:minutes.</p>
+      <label><span data-tr="PowerOnCount">Power-on count</span><input id="enter-power" inputmode="numeric" autocomplete="off" dir="ltr"></label>
+      <label><span data-tr="VideoClipCount">Video clips recorded</span><input id="enter-clips" inputmode="numeric" autocomplete="off" dir="ltr"></label>
+      <label><span data-tr="PoweredOnTime">Total powered-on time</span><input id="enter-powered-time" placeholder="125:30" autocomplete="off" dir="ltr"></label>
+      <label><span data-tr="VideoRecordingTime">Total video recording time</span><input id="enter-recording-time" placeholder="10:45" autocomplete="off" dir="ltr"></label>
+      <p id="usage-form-error" class="error" role="alert" hidden data-tr="InvalidUsageReading">Use whole counts and enter times as hours:minutes, with minutes from 00 to 59.</p>
+      <div class="dialog-buttons">
+        <button type="button" id="close-usage" data-tr="Close">Close</button>
+        <button type="submit" class="primary" data-tr="ApplyUsageReadings">Apply readings</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="model-dialog" aria-labelledby="model-title">
     <form method="dialog" id="model-form">

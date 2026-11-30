@@ -180,7 +180,7 @@ fn settings(state: State<'_, Inspector>) -> Settings {
     let theme = data::text(&state.settings_dir.join("theme.txt"));
     Settings {
         language: if messages(&language).is_some() { language } else { "system".into() },
-        theme: if matches!(theme.as_str(), "Dark" | "Light") { theme } else { "System".into() },
+        theme: if !theme.is_empty() && native_theme(&theme).is_ok() { theme } else { "System".into() },
         version: env!("CARGO_PKG_VERSION"),
         platform: if cfg!(target_os = "macos") { "macOS" } else { "Windows" },
         smoke: state.smoke,
@@ -202,13 +202,16 @@ fn save_theme(state: State<'_, Inspector>, window: WebviewWindow, theme: &str) -
 }
 
 fn apply_theme(window: &WebviewWindow, theme: &str) -> Result<(), String> {
-    let theme = match theme {
-        "Light" => Some(Theme::Light),
-        "Dark" => Some(Theme::Dark),
-        "System" | "" => None,
-        _ => return Err("Unknown theme.".into()),
-    };
-    window.set_theme(theme).map_err(error)
+    window.set_theme(native_theme(theme)?).map_err(error)
+}
+
+fn native_theme(theme: &str) -> Result<Option<Theme>, String> {
+    match theme {
+        "Light" | "Paper" | "Sage" => Ok(Some(Theme::Light)),
+        "Dark" | "Graphite" | "Darkroom" => Ok(Some(Theme::Dark)),
+        "System" | "" => Ok(None),
+        _ => Err("Unknown theme.".into()),
+    }
 }
 
 #[tauri::command]

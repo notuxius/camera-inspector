@@ -1,5 +1,5 @@
 
-import { cameraPhotoFormat, companions, live, lowerBound, parseManualCount, rating, usage, validAddress } from "./camera.js";
+import { cameraPhotoFormat, companions, live, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "./camera.js";
 import { cameraModels } from "./catalog.js";
 
 const invoke = window.__TAURI__.core.invoke;
@@ -26,6 +26,7 @@ let fallback;
 let locale = "en-US";
 let report = null;
 let manual = null;
+let serviceReadings = {};
 let devices = [];
 let activeDevice = "";
 let status = "NoCameraDetected";
@@ -78,7 +79,8 @@ async function setLanguage() {
   document.documentElement.dir = ["ar", "arz", "ur"].includes(code) ? "rtl" : "ltr";
   for (const item of document.querySelectorAll("[data-tr]")) item.textContent = t(item.dataset.tr);
   setupSelect(el("language"), [["system", t("SystemOption")], ...Object.entries(languages).map(([key, [label]]) => [key, label])]);
-  setupSelect(el("theme"), [["System", t("SystemOption")], ["Light", t("ThemeLight")], ["Dark", t("ThemeDark")]]);
+  setupSelect(el("theme"), [["System", t("SystemOption")],
+    ...["Light", "Paper", "Sage", "Dark", "Graphite", "Darkroom"].map(theme => [theme, t("Theme" + theme)])]);
   el("language").value = preferences.language;
   el("theme").value = preferences.theme;
   el("scale").setAttribute("aria-label", t("UsageScale"));
@@ -141,6 +143,38 @@ function showReadingValue(id, value, missing, direction = "ltr") {
   field.dir = notRead ? "" : direction;
 }
 
+const usageInputs = {
+  power: parseManualCount,
+  clips: parseManualCount,
+  "powered-time": parseUsageDuration,
+  "recording-time": parseUsageDuration,
+};
+
+function formatDuration(totalMinutes) {
+  const unitText = (value, unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" }).format(value);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return [hours ? unitText(hours, "hour") : "", minutes || !hours ? unitText(minutes, "minute") : ""].filter(Boolean).join(" ");
+}
+
+function renderCameraUsage(reading) {
+  visible("camera-use", Boolean(reading));
+  if (!reading) return;
+  for (const [key, parse] of Object.entries(usageInputs)) {
+    const value = serviceReadings[key]?.value;
+    const label = value == null ? null : (parse === parseUsageDuration ? formatDuration(value) : number(value));
+    showReadingValue("usage-" + key, label == null ? null : t("EnteredUsageValue", label), t("ReadingNotRead"), "");
+  }
+  for (const [row, field, value, bound] of [
+    ["power-wake-row", "usage-power-wake", reading.powerWakeCount, false],
+    ["shutter-total-row", "usage-shutter-total", reading.totalShutterBound, true],
+    ["mirror-count-row", "usage-mirror", reading.mirrorActuations, false],
+  ]) {
+    visible(row, value != null);
+    showReadingValue(field, value == null ? null : countText(value, bound), null);
+  }
+}
+
 function render() {
   const reading = report?.reading;
   const isLive = live(reading);
@@ -189,6 +223,7 @@ function render() {
   }
   text("usage-note", note);
 
+  renderCameraUsage(reading);
   renderHistory(reading);
   renderIssues(reading, zone, displayedPercent, battery);
   const { mobile, desktop } = companions(reading);
@@ -332,6 +367,8 @@ function resetManual() {
 
 function applyReport(next, key) {
   report = next;
+  serviceReadings = {};
+  if (usageDialog.open) usageDialog.close();
   status = key;
   resetManual();
   render();
@@ -339,7 +376,7 @@ function applyReport(next, key) {
 
 function setBusy(value) {
   busy = value;
-  for (const id of ["scan", "wifi", "photo", "choose-model"]) el(id).disabled = value;
+  for (const id of ["scan", "wifi", "photo", "choose-model", "edit-usage"]) el(id).disabled = value;
   setSelectBusy(el("picker"), value);
 }
 
@@ -397,6 +434,7 @@ el("model-form").addEventListener("submit", event => {
 function finishUsbWithoutReading(key, help = null) {
   if (report?.reading.source !== "Manual") {
     report = null;
+    serviceReadings = {};
     resetManual();
   }
   status = key;
@@ -633,6 +671,34 @@ el("wifi-form").addEventListener("submit", async event => {
     setBusy(false);
     setWifiBusy(false);
   }
+});
+
+const usageDialog = el("usage-dialog");
+el("edit-usage").addEventListener("click", () => {
+  if (busy) return;
+  for (const key of Object.keys(usageInputs)) el("enter-" + key).value = serviceReadings[key]?.input ?? "";
+  visible("usage-form-error", false);
+  usageDialog.showModal();
+});
+el("close-usage").addEventListener("click", () => usageDialog.close());
+el("usage-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const next = {};
+  for (const [key, parse] of Object.entries(usageInputs)) {
+    const field = el("enter-" + key);
+    const input = field.value.trim();
+    if (input === "") continue;
+    const value = parse(input);
+    if (value === null) {
+      visible("usage-form-error", true);
+      field.focus();
+      return;
+    }
+    next[key] = { value, input };
+  }
+  serviceReadings = next;
+  usageDialog.close();
+  render();
 });
 
 el("manual-form").addEventListener("submit", event => {

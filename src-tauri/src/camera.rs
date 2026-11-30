@@ -70,6 +70,9 @@ pub struct Reading {
     pub device_error_code: Option<u32>,
     pub error_source: ErrorSource,
     pub storage_issues: Option<u8>,
+    pub total_shutter_bound: Option<u32>,
+    pub mirror_actuations: Option<u32>,
+    pub power_wake_count: Option<u32>,
 }
 
 impl Reading {
@@ -78,6 +81,7 @@ impl Reading {
             model, maker, source,
             serial: None, firmware: None, battery: None, battery_low: false, count: None,
             device_error_code: None, error_source: ErrorSource::CanonEos, storage_issues: None,
+            total_shutter_bound: None, mirror_actuations: None, power_wake_count: None,
         }
     }
 }
