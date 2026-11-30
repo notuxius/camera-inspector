@@ -83,22 +83,22 @@
       <div class="issue-list" id="issue-list"></div>
     </section>
 
-    <section class="card companions" id="companions" hidden>
-      <h2 data-tr="CompanionApps">Companion apps</h2>
-      <div id="app-list"></div>
-    </section>
-
     <section class="card guidance" id="guidance">
       <h2 id="help-title"></h2>
       <p class="muted" id="help"></p>
       <button id="report-reading-problem" type="button" data-tr="FeedbackProblem" hidden>Report a problem</button>
       <form id="manual-form" class="manual" hidden>
         <label for="manual-count" data-tr="VerifiedCount">Verified mechanical shutter count</label>
-        <input id="manual-count" inputmode="numeric" maxlength="10" autocomplete="off">
-        <button type="submit" data-tr="ApplyCount">Apply count</button>
+        <input id="manual-count" inputmode="numeric" maxlength="10" autocomplete="off" dir="ltr">
+        <button type="submit" class="primary" data-tr="ApplyCount">Apply count</button>
         <button id="reset-count" type="button" data-tr="Reset" hidden>Reset</button>
         <p id="manual-error" class="error" role="alert" hidden></p>
       </form>
+    </section>
+
+    <section class="card companions" id="companions" hidden>
+      <h2 data-tr="CompanionApps">Companion apps</h2>
+      <div id="app-list"></div>
     </section>
   </main>
 

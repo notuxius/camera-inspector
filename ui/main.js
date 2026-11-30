@@ -998,6 +998,46 @@ function checkInstalledDashboard() {
   }
   feedbackDialog.close();
   el("settings-dialog").close();
+
+  const form = el("manual-form");
+  const companionCard = el("companions");
+  const appList = el("app-list");
+  applyReport({ reading: {
+    maker: "Fujifilm", model: "Fujifilm X-E5", source: "Raf",
+    count: { value: 199, kind: "Image", isUpperBound: false },
+  } }, "PhotoOpened");
+  if (form.hidden || !(form.compareDocumentPosition(companionCard) & Node.DOCUMENT_POSITION_FOLLOWING)
+      || manualCount.getBoundingClientRect().height < 40 || !form.querySelector("button[type=submit]").classList.contains("primary")) {
+    return "The installed manual count controls did not appear above companion apps.";
+  }
+  const rows = [...appList.children];
+  const inlineEnd = element => {
+    const bounds = element.getBoundingClientRect();
+    return document.documentElement.dir === "rtl" ? bounds.left : bounds.right;
+  };
+  const listEnd = inlineEnd(appList);
+  if (companionCard.hidden || rows.length !== 3 || rows[0].querySelectorAll("a[href]").length !== 2
+      || !rows.every(row => getComputedStyle(row).borderBottomWidth === "1px"
+        && [...row.querySelector(".app-links").children].some(link => Math.abs(inlineEnd(link) - listEnd) < 1))) {
+    return "The installed companion app rows did not show aligned links and dividers.";
+  }
+  manualCount.value = "129";
+  form.requestSubmit();
+  if (el("count").textContent !== number(129) || el("source").textContent !== t("ManualCount") || el("reset-count").hidden) {
+    return "The installed dashboard did not apply the manual count.";
+  }
+  el("reset-count").click();
+  if (el("count").textContent !== number(199) || el("source").textContent !== "RAF") {
+    return "The installed dashboard did not restore the original photo count.";
+  }
+  applyReport({ reading: { maker: "Canon", model: "Canon EOS 5D Mark III", source: "Usb" } }, "CameraConnected");
+  if (companionCard.hidden || appList.children.length !== 3 || appList.querySelector(".app-name")?.textContent !== "EOS Utility") {
+    return "The installed dashboard did not show the desktop-only companion rows.";
+  }
+  applyReport({ reading: { maker: "Fujifilm", model: "X-E50", source: "Usb" } }, "CameraConnected");
+  if (!companionCard.hidden || appList.childElementCount) {
+    return "The installed dashboard did not clear companion apps for an unlisted camera.";
+  }
   return null;
 }
 
