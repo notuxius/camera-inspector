@@ -1,7 +1,7 @@
 
 [package]
 name = "camera-inspector"
-version = "0.14.0"
+version = "0.14.1"
 edition = "2024"
 license = "MIT"
 
@@ -12,6 +12,7 @@ desktop = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener", "d
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+if-addrs = { version = "0.15", features = ["link-local"] }
 quick-xml = { version = "0.42", features = ["serialize"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking"] }

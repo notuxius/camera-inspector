@@ -5,9 +5,9 @@ use crate::ptp::{le16, le32, le64, DeviceInfo, Direction, Reply, Transport, GET_
 use socket2::{Domain, Protocol, Socket, Type};
 use reqwest::{blocking::Client, redirect::Policy, Url};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read, Write};
-use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
 use std::sync::{LazyLock, atomic::{AtomicBool, Ordering}};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -31,14 +31,32 @@ pub struct DiscoveredCamera {
 
 pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<DiscoveredCamera>> {
     check_cancel(cancel)?;
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+    let interfaces: BTreeSet<_> = if_addrs::get_if_addrs().unwrap_or_default().into_iter()
+        .filter(|interface| interface.is_oper_up() && !interface.is_loopback())
+        .filter_map(|interface| match interface.ip() {
+            IpAddr::V4(address) => Some(address),
+            IpAddr::V6(_) => None,
+        }).collect();
     // A local SSDP service can already own the multicast port.
-    let announcements = listen_for_announcements().ok();
+    let announcements = listen_for_announcements(&interfaces).ok();
     let request = format!(
         "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: {EOS_SERVICE}\r\n\r\n"
     );
-    socket.send_to(request.as_bytes(), SSDP_GROUP)?;
+    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0)).into())?;
+    let destination = SSDP_GROUP.into();
+    // The system's default multicast route can point at a virtual adapter.
+    let mut sent = false;
+    for interface in &interfaces {
+        sent |= socket.set_multicast_if_v4(interface)
+            .and_then(|()| socket.send_to(request.as_bytes(), &destination)).is_ok();
+    }
+    if !sent {
+        socket.set_multicast_if_v4(&Ipv4Addr::UNSPECIFIED)?;
+        socket.send_to(request.as_bytes(), &destination)?;
+    }
     socket.set_nonblocking(true)?;
+    let socket = socket.into();
     let deadline = Instant::now() + Duration::from_secs(2);
     let mut addresses = BTreeMap::new();
     let mut bytes = [0; 4097];
@@ -66,11 +84,17 @@ pub fn discover(cancel: &AtomicBool) -> io::Result<Vec<DiscoveredCamera>> {
     Ok(cameras)
 }
 
-fn listen_for_announcements() -> io::Result<UdpSocket> {
+fn listen_for_announcements(interfaces: &BTreeSet<Ipv4Addr>) -> io::Result<UdpSocket> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     socket.set_reuse_address(true)?;
     socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, SSDP_GROUP.port())).into())?;
-    socket.join_multicast_v4(SSDP_GROUP.ip(), &Ipv4Addr::UNSPECIFIED)?;
+    let mut joined = false;
+    for interface in interfaces {
+        joined |= socket.join_multicast_v4(SSDP_GROUP.ip(), interface).is_ok();
+    }
+    if !joined {
+        socket.join_multicast_v4(SSDP_GROUP.ip(), &Ipv4Addr::UNSPECIFIED)?;
+    }
     socket.set_nonblocking(true)?;
     Ok(socket.into())
 }

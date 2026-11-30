@@ -166,7 +166,7 @@ button:hover:not(:disabled) { filter: brightness(.94); }
 button:disabled, select:disabled { opacity: .58; cursor: default; }
 @supports (appearance: base-select) {
   select, select::picker(select) { appearance: base-select; }
-  select { column-gap: .65rem; }
+  select { align-items: center; column-gap: .65rem; }
   select::picker(select) {
     background: var(--card);
     color: var(--text);

@@ -112,6 +112,11 @@ export function validAddress(input) {
     && Number(parts[0]) > 0 && Number(parts[0]) < 224;
 }
 
+export function discoveredWifiAddress(cameras, currentAddress, chosen) {
+  if (chosen || cameras.length === 0) return currentAddress;
+  return cameras.length === 1 ? cameras[0].address : "";
+}
+
 export function cameraPhotoFormat(reading) {
   const maker = reading.maker.toLowerCase();
   if (maker.startsWith("nikon") && /^nikon (?:d\d+|z(?:\s|r$))/i.test(reading.model)) return "NEF / JPEG";

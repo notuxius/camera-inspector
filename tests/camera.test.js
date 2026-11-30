@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { cameraModels } from "../ui/catalog.js";
-import { cameraPhotoFormat, companions, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "../ui/camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
   assert.equal(parseManualCount("৮৭০০০"), 87000);
@@ -68,6 +68,18 @@ test("Dark and Slate keep their palette preference keys", () => {
 test("direct Wi-Fi entry accepts IPv4 addresses without ports", () => {
   assert.ok(validAddress("192.168.1.42"));
   for (const bad of ["192.168.1.42:15740", "01.1.2.3", "239.255.255.250", "127.0.1"]) assert.equal(validAddress(bad), false);
+});
+
+test("Wi-Fi fills in a lone camera and keeps addresses the user typed or selected", () => {
+  const first = { address: "192.168.50.42" };
+  const second = { address: "192.168.50.43" };
+  assert.equal(discoveredWifiAddress([first], "", false), first.address);
+  assert.equal(discoveredWifiAddress([second], first.address, false), second.address);
+  assert.equal(discoveredWifiAddress([], first.address, false), first.address);
+  assert.equal(discoveredWifiAddress([first, second], first.address, false), "");
+  assert.equal(discoveredWifiAddress([first, second], second.address, true), second.address);
+  assert.equal(discoveredWifiAddress([first], second.address, true), second.address);
+  assert.equal(discoveredWifiAddress([first], "192.168..", true), "192.168..");
 });
 
 test("photo fallback offers Fujifilm JPEG and Ricoh GR formats", () => {

@@ -1,5 +1,5 @@
 
-import { cameraPhotoFormat, companions, live, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "./camera.js";
+import { cameraPhotoFormat, companions, discoveredWifiAddress, live, lowerBound, parseManualCount, parseUsageDuration, rating, usage, validAddress } from "./camera.js";
 import { cameraModels } from "./catalog.js";
 
 const invoke = window.__TAURI__.core.invoke;
@@ -522,6 +522,7 @@ let wifiScan = null;
 let wifiCancellation;
 let wifiRefreshTimer;
 let wifiDiscoveryFeedback = false;
+let wifiAddressChosen = false;
 
 function setWifiStatus(key, discovery = false) {
   wifiDiscoveryFeedback = discovery;
@@ -529,9 +530,15 @@ function setWifiStatus(key, discovery = false) {
   if (el("wifi-status").textContent !== message) text("wifi-status", message);
 }
 
-function setWifiAddress(address) {
+function getWifiAddress() {
+  const parts = wifiOctets.map(input => input.value);
+  return parts.some(Boolean) ? parts.join(".") : "";
+}
+
+function setWifiAddress(address, chosen = false) {
   const parts = address.split(".");
   wifiOctets.forEach((input, index) => { input.value = parts[index] ?? ""; });
+  wifiAddressChosen = chosen;
 }
 
 wifiOctets.forEach((input, index) => {
@@ -542,6 +549,7 @@ wifiOctets.forEach((input, index) => {
   };
 
   input.addEventListener("input", event => {
+    wifiAddressChosen = true;
     const digits = input.value.replace(/\D/g, "").slice(0, input.maxLength);
     if (input.value !== digits) input.value = digits;
     else if (event.inputType === "insertText" && !event.isComposing &&
@@ -573,7 +581,7 @@ wifiOctets.forEach((input, index) => {
     const address = event.clipboardData.getData("text").trim();
     if (!address.includes(".")) return;
     event.preventDefault();
-    if (validAddress(address)) setWifiAddress(address);
+    if (validAddress(address)) setWifiAddress(address, true);
     else setWifiStatus("WifiInvalidAddress");
   });
 });
@@ -586,6 +594,7 @@ function setWifiBusy(value) {
 
 el("wifi").addEventListener("click", () => {
   if (busy || wifiBusy || wifiDialog.open) return;
+  if (!getWifiAddress()) wifiAddressChosen = false;
   setupSelect(el("addresses"), []);
   wifiDialog.showModal();
   clearInterval(wifiRefreshTimer);
@@ -620,9 +629,11 @@ async function discoverWifi(showProgress = false) {
     if (options.length !== picker.options.length || options.some(([value, label], index) =>
       value !== picker.options[index].value || label !== picker.options[index].textContent)) {
       setupSelect(picker, options);
-      if (options.length && wifiOctets.every(input => !input.value)) setWifiAddress(options[0][0]);
-      picker.value = wifiOctets.map(input => input.value).join(".");
     }
+    const currentAddress = getWifiAddress();
+    const address = discoveredWifiAddress(cameras, currentAddress, wifiAddressChosen);
+    if (address !== currentAddress) setWifiAddress(address);
+    if (picker.value !== address) picker.value = address;
     if (wifiDiscoveryFeedback) setWifiStatus(cameras.length ? "" : "WifiNone", true);
   } catch (error) {
     if (wifiDialog.open && !wifiBusy && wifiDiscoveryFeedback && !error?.cancelled) setWifiStatus("WifiFailed", true);
@@ -636,13 +647,13 @@ async function discoverWifi(showProgress = false) {
 el("discover").addEventListener("click", () => discoverWifi(true));
 
 el("addresses").addEventListener("change", () => {
-  setWifiAddress(el("addresses").value);
+  setWifiAddress(el("addresses").value, true);
 });
 
 el("wifi-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (!wifiDialog.open || wifiBusy) return;
-  const address = wifiOctets.map(input => input.value).join(".");
+  const address = getWifiAddress();
   if (!validAddress(address)) {
     setWifiStatus("WifiInvalidAddress");
     return;
@@ -656,6 +667,7 @@ el("wifi-form").addEventListener("submit", async event => {
     if (!wifiDialog.open) return;
     const response = await invoke("read_wifi", { address });
     if (wifiDialog.open) {
+      wifiAddressChosen = true;
       devices = [];
       activeDevice = "";
       renderPicker();

@@ -13,7 +13,7 @@ Join the camera and computer to the same local network. If the camera displays i
 ## Connect in Camera Inspector
 
 1. Select **Scan over Wi-Fi**. On a macOS build, allow local network access if prompted.
-2. Select the camera under **Discovered cameras**. The list shows its name when available and refreshes while the dialog is open. If the list is empty, choose **Find cameras** again once the camera is waiting to pair, or type its IPv4 address into **Camera IP address**. Look for the address in the camera’s network information or your router’s connected devices list. Enter just the address, such as `192.168.1.42`. Camera Inspector uses TCP port `15740` automatically.
+2. When the scan finds one camera, it fills in its IP address. If it finds several, choose one under **Discovered cameras**. The list shows each camera’s name when available and refreshes while the dialog is open. Your selection or typed address stays in the field during refreshes. If the list is empty, choose **Find cameras** once the camera is waiting to pair, or type its IPv4 address into **Camera IP address**. Look for the address in the camera’s network information or your router’s connected devices list. Enter just the address, such as `192.168.1.42`. Camera Inspector uses TCP port `15740` automatically.
 3. Select **Connect**. Check the camera screen and approve pairing with **Camera Inspector** if prompted. The dashboard shows **Camera connected** when it receives a reading.
 
 To refresh the reading, select **Scan over Wi-Fi**, confirm the camera address, and select **Connect**.
