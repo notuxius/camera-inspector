@@ -15,7 +15,7 @@ The [v0.9.0 standalone Windows build](https://github.com/notuxius/camera-inspect
 
 ## Example dashboard
 
-![Camera Inspector dashboard showing an example USB reading of 62,500 mechanical shutter actuations, or 62.5% of the sample durability rating](docs/dashboard-example.png)
+![Camera Inspector dashboard with a sample USB reading of 62,500 mechanical shutter actuations (62.5% of the sample rating), camera usage, and companion app links](docs/dashboard-example.png)
 
 ## Use the app
 
