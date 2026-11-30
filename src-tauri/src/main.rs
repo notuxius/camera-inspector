@@ -66,14 +66,17 @@ fn error(error: impl std::fmt::Display) -> String {
 struct CameraFailure {
     disconnected: bool,
     cancelled: bool,
+    code: feedback::FailureCode,
 }
 
 impl From<io::Error> for CameraFailure {
     fn from(error: io::Error) -> Self {
         eprintln!("{error}");
+        let kind = error.kind();
         Self {
-            disconnected: error.kind() == io::ErrorKind::NotConnected,
-            cancelled: error.kind() == io::ErrorKind::Interrupted,
+            disconnected: kind == io::ErrorKind::NotConnected,
+            cancelled: kind == io::ErrorKind::Interrupted,
+            code: kind.into(),
         }
     }
 }

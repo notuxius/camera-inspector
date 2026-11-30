@@ -202,17 +202,17 @@
 
   <dialog id="feedback-dialog" aria-labelledby="feedback-title">
     <h2 id="feedback-title" data-tr="SendFeedback">Send feedback</h2>
-    <form id="feedback-form">
+    <form id="feedback-form" novalidate>
       <fieldset id="feedback-fields">
         <p class="muted" data-tr="FeedbackPrivacy">Formspree delivers your report privately to the Camera Inspector maintainer.</p>
         <label><span data-tr="FeedbackCategory">Category</span>
           <select id="feedback-category">
-            <option value="Report a problem" data-tr="FeedbackProblem">Report a problem</option>
-            <option value="Request camera support" data-tr="FeedbackCameraSupport">Request camera support</option>
-            <option value="Suggest an improvement" data-tr="FeedbackSuggestion">Suggest an improvement</option>
+            <option value="Problem" data-tr="FeedbackProblemCategory">Problem</option>
+            <option value="Suggestion" data-tr="FeedbackSuggestion">Suggestion</option>
+            <option value="Camera support" data-tr="FeedbackCameraSupport">Camera support</option>
           </select>
         </label>
-        <label><span data-tr="FeedbackMessage">Message</span>
+        <label><span id="feedback-message-label" data-tr="FeedbackMessage">Message</span>
           <textarea id="feedback-message" rows="4" maxlength="4000" required autofocus></textarea>
         </label>
         <label><span data-tr="FeedbackEmail">Email for a reply (optional)</span>

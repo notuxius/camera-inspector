@@ -1,7 +1,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { cameraModels } from "../ui/catalog.js";
 import { cameraPhotoFormat, companions, discoveredWifiAddress, hasLensShutter, lowerBound, modelSelection, parseManualCount, parseUsageDuration, rating, reportedCount, usage, validAddress } from "../ui/camera.js";
 
@@ -101,6 +101,21 @@ test("Dark and Slate keep their palette preference keys", () => {
   const systemDark = css.match(/\[data-theme="System"\]\) \{([^}]+)/)[1];
   const neutralDark = css.match(/\[data-theme="Graphite"\] \{([^}]+)/)[1];
   assert.equal(systemDark.replace(/\s+/g, ""), neutralDark.replace(/\s+/g, ""));
+});
+
+test("every locale provides the feedback button and form messages", () => {
+  const locales = new URL("../Locales/", import.meta.url);
+  const catalog = name => JSON.parse(readFileSync(new URL(name, locales), "utf8"));
+  const english = catalog("en.json");
+  const keys = ["SendFeedback", ...Object.keys(english).filter(key => key.startsWith("Feedback"))];
+  for (const name of readdirSync(locales)) {
+    if (!name.endsWith(".json") || name === "en.json") continue;
+    const messages = catalog(name);
+    for (const key of keys) {
+      assert.ok(typeof messages[key] === "string" && messages[key].trim(), `${name}: ${key}`);
+    }
+    assert.notEqual(messages.SendFeedback, english.SendFeedback, name);
+  }
 });
 
 test("direct Wi-Fi entry accepts IPv4 addresses without ports", () => {
