@@ -361,11 +361,12 @@ function renderCompanionApps(mobile, desktop) {
   const webpageLink = t("WebpageLink");
   function addRow(app) {
     const row = document.createElement("div");
-    if (app.name) row.append(paragraph(app.name));
-    if (app.purpose) row.append(paragraph(t(app.purpose), "muted"));
+    row.className = "app-row";
+    if (app.name) row.append(paragraph(app.name, "app-name"));
     const links = document.createElement("div");
     links.className = "app-links";
     row.append(links);
+    if (app.purpose) row.append(paragraph(t(app.purpose), "app-purpose muted"));
     list.append(row);
     return links;
   }
