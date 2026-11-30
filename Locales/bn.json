@@ -90,7 +90,7 @@
   "OpeningPhoto": "ছবি পড়া হচ্ছে…",
   "PhotoOpened": "মূল ছবি লোড হয়েছে",
   "PhotoOpenFailed": "ছবি খোলা যায়নি",
-  "PhotoFormatsHelp": "Nikon NEF বা JPEG, Fujifilm RAF, Sony ARW বা JPEG, অথবা Pentax PEF বা DNG ফরম্যাটের মূল ছবি বেছে নিন।",
+  "PhotoFormatsHelp": "Nikon (NEF বা JPEG), Fujifilm (RAF বা JPEG), Sony (ARW বা JPEG), Pentax (PEF বা DNG) অথবা Ricoh GR (DNG বা JPEG) ফরম্যাটের মূল ছবি বেছে নিন।",
   "PhotoCountUnavailable": "এই ছবির কাউন্টার পড়া যায়নি।",
   "UsbPhotoHelp": "USB দিয়ে ক্যামেরার তথ্য হালনাগাদ করতে “{1}” বেছে নিন। শাটারের সংখ্যা পড়তে “{2}” বেছে নিয়ে এই ক্যামেরায় তোলা সাম্প্রতিক একটি মূল {0} ছবি নির্বাচন করুন।",
   "ImageCount": "ছবির সংখ্যা",

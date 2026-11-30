@@ -90,7 +90,7 @@
   "OpeningPhoto": "جارٍ قراءة الصورة…",
   "PhotoOpened": "تم تحميل الصورة الأصلية",
   "PhotoOpenFailed": "تعذر فتح الصورة",
-  "PhotoFormatsHelp": "اختر صورة أصلية بتنسيق NEF أو JPEG من Nikon، أو RAF من Fujifilm، أو ARW أو JPEG من Sony، أو PEF أو DNG من Pentax.",
+  "PhotoFormatsHelp": "اختر صورة أصلية من Nikon ‏(NEF أو JPEG)، أو Fujifilm ‏(RAF أو JPEG)، أو Sony ‏(ARW أو JPEG)، أو Pentax ‏(PEF أو DNG)، أو Ricoh GR ‏(DNG أو JPEG).",
   "PhotoCountUnavailable": "لا تحتوي هذه الصورة على عدّاد يمكن قراءته.",
   "UsbPhotoHelp": "اختر «{1}» لتحديث بيانات الكاميرا عبر USB. ولقراءة عدّاد الغالق، اختر «{2}» وحدد صورة أصلية حديثة بتنسيق {0} من هذه الكاميرا.",
   "ImageCount": "عدد الصور",

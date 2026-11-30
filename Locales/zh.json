@@ -90,7 +90,7 @@
   "OpeningPhoto": "正在读取照片…",
   "PhotoOpened": "已加载原始照片",
   "PhotoOpenFailed": "无法打开照片",
-  "PhotoFormatsHelp": "请选择原始照片：尼康 NEF 或 JPEG、富士 RAF、索尼 ARW 或 JPEG，或宾得 PEF 或 DNG。",
+  "PhotoFormatsHelp": "请选择原始照片，可用格式包括尼康（NEF 或 JPEG）、富士（RAF 或 JPEG）、索尼（ARW 或 JPEG）、宾得（PEF 或 DNG）和理光 GR（DNG 或 JPEG）。",
   "PhotoCountUnavailable": "此照片没有可读取的计数器。",
   "UsbPhotoHelp": "请选择“{1}”，通过 USB 刷新相机信息。要读取快门次数，请选择“{2}”，并选取这台相机近期拍摄的原始 {0} 照片。",
   "ImageCount": "照片计数",

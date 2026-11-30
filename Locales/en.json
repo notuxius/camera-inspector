@@ -90,7 +90,7 @@
   "OpeningPhoto": "Reading photo…",
   "PhotoOpened": "Original photo loaded",
   "PhotoOpenFailed": "Photo could not be opened",
-  "PhotoFormatsHelp": "Choose an original Nikon NEF or JPEG, Fujifilm RAF, Sony ARW or JPEG, or Pentax PEF or DNG.",
+  "PhotoFormatsHelp": "Choose an original Nikon (NEF or JPEG), Fujifilm (RAF or JPEG), Sony (ARW or JPEG), Pentax (PEF or DNG), or Ricoh GR (DNG or JPEG) photo.",
   "PhotoCountUnavailable": "This photo has no readable counter.",
   "UsbPhotoHelp": "Select “{1}” to refresh camera details over USB. For the shutter count, select “{2}” and choose a recent original {0} photo from this camera.",
   "ImageCount": "Image count",

@@ -90,7 +90,7 @@
   "OpeningPhoto": "फ़ोटो पढ़ी जा रही है…",
   "PhotoOpened": "मूल फ़ोटो लोड हो गई",
   "PhotoOpenFailed": "फ़ोटो नहीं खुल सकी",
-  "PhotoFormatsHelp": "Nikon की NEF या JPEG, Fujifilm की RAF, Sony की ARW या JPEG, या Pentax की PEF या DNG मूल फ़ोटो चुनें।",
+  "PhotoFormatsHelp": "Nikon (NEF या JPEG), Fujifilm (RAF या JPEG), Sony (ARW या JPEG), Pentax (PEF या DNG) या Ricoh GR (DNG या JPEG) की मूल फ़ोटो चुनें।",
   "PhotoCountUnavailable": "इस फ़ोटो में पढ़ने योग्य काउंटर नहीं है।",
   "UsbPhotoHelp": "USB से कैमरे की जानकारी अपडेट करने के लिए “{1}” चुनें। शटर काउंट पढ़ने के लिए “{2}” चुनें और इस कैमरे से ली गई हाल की कोई मूल {0} फ़ोटो चुनें।",
   "ImageCount": "फ़ोटो की संख्या",

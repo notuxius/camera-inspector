@@ -90,7 +90,7 @@
   "OpeningPhoto": "تصویر پڑھی جا رہی ہے…",
   "PhotoOpened": "اصل تصویر لوڈ ہو گئی",
   "PhotoOpenFailed": "تصویر نہیں کھل سکی",
-  "PhotoFormatsHelp": "اصل Nikon NEF یا JPEG، Fujifilm RAF، Sony ARW یا JPEG، یا Pentax PEF یا DNG تصویر منتخب کریں۔",
+  "PhotoFormatsHelp": "Nikon (NEF یا JPEG)، Fujifilm (RAF یا JPEG)، Sony (ARW یا JPEG)، Pentax (PEF یا DNG) یا Ricoh GR (DNG یا JPEG) کی اصل تصویر منتخب کریں۔",
   "PhotoCountUnavailable": "اس تصویر میں پڑھنے کے قابل کاؤنٹر نہیں ہے۔",
   "UsbPhotoHelp": "USB کے ذریعے کیمرے کی تفصیلات تازہ کرنے کے لیے «{1}» منتخب کریں۔ شٹر کی گنتی پڑھنے کے لیے «{2}» منتخب کریں اور اس کیمرے کی حالیہ اصل {0} تصویر چنیں۔",
   "ImageCount": "تصویروں کی تعداد",

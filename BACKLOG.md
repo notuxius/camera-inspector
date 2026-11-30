@@ -19,6 +19,12 @@ Start live Nikon DSLR validation with the D750 and D850. For newer readers, star
 | 2 | **OM System and Olympus** | Start with the OM-1 generation and E-M1 Mark II/III. Check USB metadata and compare candidate counters with service or on-camera readings. [OM Capture compatibility](https://software.omsystem.com/omcapture/en/) |
 | 3 | **Fujifilm GFX, Leica, and Hasselblad** | Validate original-file and USB sources separately. For leaf-shutter systems, track whether a value belongs to the lens, the body, or both. [Fujifilm tether compatibility](https://www.fujifilm-x.com/zh-cn/support/compatibility/software/tether-app/) · [ExifTool camera samples](https://exiftool.org/models.html) · [Hasselblad system comparison](https://master.hasselblad.com/products/compare-x1d-907x/) |
 
+## Counter research
+
+- **Canon EOS R7 and R10** have a candidate for offline total frame counts in original photos. The published tests include electronic frames and confirm behavior for specific firmware and file-format combinations. The R100 data is preliminary. [Canon R frame checker and sample matrix](https://github.com/4eloveek/canon-r-shutter-checker#english)
+- **Fujifilm USB** has a possible read-only counter at PTP property `0xD310`. The WebUSB reader returns the full value. libgphoto2 returns the upper 16 bits. Compare raw replies against XApp and the RAF image counter after controlled mechanical and electronic captures to establish the field layout and meaning. [WebUSB implementation](https://github.com/fstanis/camerashuttercount/blob/main/src/camera.ts) · [libgphoto2 decoder](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/config.c)
+- **Nikon Wi-Fi** can use Nikon Pull’s D5300 session as a reference for discovery and reconnect tests. Its documented scope is PTP/IP metadata and file transfer. [Nikon Pull](https://github.com/noisetta/Nikon-Pull)
+
 ## Implementation order
 
 1. Complete the Canon Windows and macOS hardware matrix. Verify a known shutter count over USB for each of the three Canon routes and confirm Wi-Fi discovery, pairing, and a second read after reconnecting. Record body, firmware, USB mode, operation result, and comparison count. Include bodies near a 1,000-shot boundary and diagnostic bodies above 65,535.

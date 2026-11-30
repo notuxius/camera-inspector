@@ -90,7 +90,7 @@
   "OpeningPhoto": "写真を読み込み中…",
   "PhotoOpened": "オリジナル写真を読み込みました",
   "PhotoOpenFailed": "写真を開けませんでした",
-  "PhotoFormatsHelp": "NikonのNEFまたはJPEG、FujifilmのRAF、SonyのARWまたはJPEG、PentaxのPEFまたはDNGのオリジナル写真を選択してください。",
+  "PhotoFormatsHelp": "Nikon（NEFまたはJPEG）、Fujifilm（RAFまたはJPEG）、Sony（ARWまたはJPEG）、Pentax（PEFまたはDNG）、Ricoh GR（DNGまたはJPEG）のオリジナル写真を選択してください。",
   "PhotoCountUnavailable": "この写真には読み取れるカウンターがありません。",
   "UsbPhotoHelp": "USB経由でカメラ情報を更新するには、「{1}」を選択してください。シャッター回数を読み取るには、「{2}」を選択し、このカメラで最近撮影したオリジナルの{0}写真を選んでください。",
   "ImageCount": "撮影画像数",

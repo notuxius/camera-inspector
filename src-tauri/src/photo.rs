@@ -9,16 +9,18 @@ pub fn read(path: &Path) -> io::Result<Reading> {
     match extension.as_str() {
         "nef" => nikon(&mut Tiff::new(&mut file, 0, end)?, Source::Nef),
         "arw" => sony(&mut Tiff::new(&mut file, 0, end)?, Source::Arw),
-        "pef" => pentax(&mut Tiff::new(&mut file, 0, end)?, Source::Pef),
-        "dng" => pentax(&mut Tiff::new(&mut file, 0, end)?, Source::Dng),
-        "raf" => fuji(&mut file, end),
+        "pef" => pentax_ricoh(&mut Tiff::new(&mut file, 0, end)?, Source::Pef),
+        "dng" => pentax_ricoh(&mut Tiff::new(&mut file, 0, end)?, Source::Dng),
+        "raf" => fuji_raf(&mut file, end),
         "jpg" | "jpeg" => {
             let mut tiff = Tiff::jpeg(&mut file, 0, end)?;
             let image = tiff.directory(tiff.first, None)?;
             match tiff.text(&image, 0x010F)?.unwrap_or_default().to_ascii_uppercase().as_str() {
                 "NIKON" | "NIKON CORPORATION" => nikon(&mut tiff, Source::Jpeg),
+                "FUJIFILM" => fuji(&mut tiff, Source::Jpeg),
                 "SONY" => sony(&mut tiff, Source::Jpeg),
-                _ => Err(invalid("Expected an original Nikon or Sony JPEG.")),
+                maker if maker.starts_with("RICOH") => pentax_ricoh(&mut tiff, Source::Jpeg),
+                _ => Err(invalid("Expected an original Nikon, Fujifilm, Sony, or compatible Ricoh JPEG.")),
             }
         }
         _ => Err(invalid("Unsupported original-photo format.")),
@@ -202,7 +204,7 @@ fn nikon(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
     Ok(result)
 }
 
-fn fuji(file: &mut File, end: u64) -> io::Result<Reading> {
+fn fuji_raf(file: &mut File, end: u64) -> io::Result<Reading> {
     let mut header = [0; 92];
     file.read_exact(&mut header)?;
     if &header[..16] != b"FUJIFILMCCD-RAW " {
@@ -213,12 +215,15 @@ fn fuji(file: &mut File, end: u64) -> io::Result<Reading> {
     if start < header.len() as u64 || size < 2 || start + size > end {
         return Err(invalid("Invalid RAF preview bounds."));
     }
-    let mut tiff = Tiff::jpeg(file, start, start + size)?;
+    fuji(&mut Tiff::jpeg(file, start, start + size)?, Source::Raf)
+}
+
+fn fuji(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
     let image = tiff.directory(tiff.first, None)?;
     let valid_maker = tiff.text(&image, 0x010F)?.is_some_and(|maker| maker.eq_ignore_ascii_case("FUJIFILM"));
     let model = tiff.text(&image, 0x0110)?.filter(|_| valid_maker)
         .ok_or_else(|| invalid("Expected Fujifilm camera metadata."))?;
-    let mut result = Reading::new(format!("Fujifilm {model}"), "Fujifilm".into(), Source::Raf);
+    let mut result = Reading::new(format!("Fujifilm {model}"), "Fujifilm".into(), source);
     let exif = tiff.exif(&image)?;
     result.serial = tiff.text(&exif, 0xA431)?;
     if let Some((offset, size)) = tiff.block(&exif, 0x927C, 7, 14)? {
@@ -255,7 +260,9 @@ fn sony(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
 }
 
 fn sony_count(tiff: &mut Tiff<'_>, tags: &Entries, model: &str) -> io::Result<Option<ShutterCount>> {
+    const SHUTTER_COUNT_3: u32 = 0x01A0;
     let (index, kind) = match model {
+        "ILCE-5100" | "ILCE-QX1" => (SHUTTER_COUNT_3, CountKind::Unspecified),
         "ILCE-6700" | "ILCE-7CM2" | "ILCE-7CR" | "ILCE-1M2" | "ILCE-7M5" | "ILCE-7RM6" | "ILME-FX2"
             => (10, CountKind::Mechanical),
         "ILCE-6100" | "ILCE-6100A" | "ILCE-6300" | "ILCE-6400" | "ILCE-6400A" | "ILCE-6500" | "ILCE-6600"
@@ -269,8 +276,12 @@ fn sony_count(tiff: &mut Tiff<'_>, tags: &Entries, model: &str) -> io::Result<Op
     if matches!(model, "ILCE-1M2" | "ILCE-7M5" | "ILCE-7RM6") && tiff.bytes::<5>(offset)? != [0; 5] {
         return Ok(None);
     }
-    let data = tiff.bytes::<3>(u64::from(offset) + u64::from(index))?;
-    let value = u32::from_le_bytes([decipher(data[0]), decipher(data[1]), decipher(data[2]), 0]);
+    let data = tiff.bytes::<4>(u64::from(offset) + u64::from(index))?;
+    let value = u32::from_le_bytes(data.map(decipher));
+    if index == SHUTTER_COUNT_3 && value == 0 {
+        return Ok(None);
+    }
+    let value = if index == SHUTTER_COUNT_3 { value } else { value & 0x00FF_FFFF };
     Ok(Some(ShutterCount::photo(value, kind)))
 }
 
@@ -285,26 +296,42 @@ const fn decipher(value: u8) -> u8 {
     value
 }
 
-fn pentax(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
+fn pentax_ricoh(tiff: &mut Tiff<'_>, source: Source) -> io::Result<Reading> {
     let image = tiff.directory(tiff.first, None)?;
     let maker = tiff.text(&image, 0x010F)?.unwrap_or_default().to_ascii_uppercase();
-    let model = tiff.text(&image, 0x0110)?.filter(|model| maker.starts_with("PENTAX")
-        || (maker.starts_with("RICOH") && model.to_ascii_uppercase().starts_with("PENTAX ")))
-        .ok_or_else(|| invalid("Expected an original Pentax PEF or DNG."))?;
-    let name = if model.to_ascii_uppercase().starts_with("PENTAX ") { &model[7..] } else { &model };
-    let mut result = Reading::new(format!("Pentax {name}"), "Pentax".into(), source);
+    let model = tiff.text(&image, 0x0110)?.unwrap_or_default();
+    let upper = model.to_ascii_uppercase();
+    let ricoh_name = upper.strip_prefix("RICOH ").unwrap_or(&upper);
+    let ricoh = source != Source::Pef && maker.starts_with("RICOH") && matches!(ricoh_name,
+        "GR III" | "GR III HDF" | "GR IIIX" | "GR IIIX HDF" | "GR IV" | "GR IV HDF" | "GR IV MONOCHROME");
+    let pentax = source != Source::Jpeg && !model.is_empty() &&
+        (maker.starts_with("PENTAX") || maker.starts_with("RICOH") && upper.starts_with("PENTAX "));
+    let (brand, name) = if ricoh {
+        ("Ricoh", if upper.starts_with("RICOH ") { &model[6..] } else { &model })
+    } else if pentax {
+        ("Pentax", if upper.starts_with("PENTAX ") { &model[7..] } else { &model })
+    } else {
+        return Err(invalid("Expected an original Pentax PEF or DNG, or a compatible Ricoh GR DNG or JPEG."));
+    };
+    let mut result = Reading::new(format!("{brand} {name}"), brand.into(), source);
     let exif = tiff.exif(&image)?;
     result.serial = tiff.text(&exif, 0xA431)?;
-    let mut block = tiff.block(&exif, 0x927C, 7, 12)?;
+    let signature: &[u8] = if ricoh { b"RICOH\0" } else { b"PENTAX \0" };
+    let header_len = signature.len() as u32 + 2;
+    let mut block = tiff.block(&exif, 0x927C, 7, header_len + 2)?;
     if source == Source::Dng && block.is_none() {
-        block = tiff.block(&image, 0xC634, 1, 12)?;
+        block = tiff.block(&image, 0xC634, 1, header_len + 2)?;
     }
     if let Some((offset, size)) = block {
         let header = tiff.bytes::<10>(offset)?;
-        if &header[..8] == b"PENTAX \0" && matches!(&header[8..], b"II" | b"MM") {
-            let start = u64::from(offset);
-            let mut note = Tiff { file: tiff.file, start, end: start + u64::from(size), little: header[8] == b'I', first: 0 };
-            let tags = note.directory(10, None)?;
+        let order = &header[signature.len()..header_len as usize];
+        if header.starts_with(signature) && matches!(order, b"II" | b"MM") {
+            let start = tiff.start + u64::from(offset);
+            let mut note = Tiff {
+                file: tiff.file, start, end: start + u64::from(size),
+                little: order == b"II", first: 0,
+            };
+            let tags = note.directory(header_len, None)?;
             result.serial = note.text(&tags, 0x0229)?.or(result.serial);
             let inline = |id, length| note.tag(&tags, id, 7).filter(|tag| note.u32(&tag[4..]) == length)
                 .map(|tag| u32::from_be_bytes(tag[8..].try_into().unwrap()));

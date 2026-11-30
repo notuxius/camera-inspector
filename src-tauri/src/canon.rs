@@ -12,6 +12,7 @@ const SET_EVENT_MODE: u16 = 0x9115;
 const GET_EVENT: u16 = 0x9116;
 const GET_DEVICE_INFO_EX: u16 = 0x9108;
 const REQUEST_PROPERTY: u16 = 0x9127;
+const DEVICE_BUSY: u16 = 0x2019;
 const SEND_MONITOR: u16 = 0x9052;
 const READ_MONITOR: u16 = 0x9053;
 
@@ -48,6 +49,7 @@ pub fn usb_model(ids: Option<(u16, u16)>) -> Option<String> {
         0x326F => "7D Mark II",
         0x3281 => "5D Mark IV",
         0x3294 => "80D",
+        0x32AF => "5DS R",
         0x32CA => "6D Mark II",
         0x32DA => "R",
         0x32E2 => "RP",
@@ -76,7 +78,7 @@ pub fn usb_model(ids: Option<(u16, u16)>) -> Option<String> {
 pub fn protocol_for(model: &str) -> Protocol {
     match model_key(model).as_str() {
         "EOS5DMARKII" | "EOS5DMARKIII" | "EOS6D" | "EOS7D" | "EOS7DMARKII" | "EOS70D" => Protocol::Legacy,
-        "EOS5DMARKIV" | "EOS6DMARKII" | "EOS80D" => Protocol::Monitor,
+        "EOS5DMARKIV" | "EOS5DSR" | "EOS6DMARKII" | "EOS80D" => Protocol::Monitor,
         "EOS90D" | "EOS850D" | "EOSM50MARKII" | "EOSR" | "EOSRP" | "EOSR5" | "EOSR5MARKII" | "EOSR6"
         | "EOSR6MARKII" | "EOSR6MARKIII" | "EOSR7" | "EOSR8" | "EOSR10" | "EOSR50" | "EOSR100" => Protocol::Release,
         _ => Protocol::Unknown,
@@ -238,7 +240,17 @@ pub fn read_eos(
                 {
                     continue;
                 }
-                if transport.control(REQUEST_PROPERTY, &[*property])? {
+                let args = [*property];
+                let mut code = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
+                if !wifi && code == DEVICE_BUSY {
+                    poll(transport, &mut report, 2, wifi)?;
+                    if report.has_mechanical() || (*property == LEGACY_PROPERTY && report.legacy.is_some()) {
+                        continue;
+                    }
+                    thread::sleep(Duration::from_millis(300));
+                    code = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
+                }
+                if code == OK || (!wifi && code == DEVICE_BUSY) {
                     poll(transport, &mut report, 4, wifi)?;
                 }
             }

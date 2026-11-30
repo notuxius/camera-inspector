@@ -96,7 +96,7 @@ fn eos_6d_mark_ii_wifi_skips_the_legacy_request_and_finishes_the_scan() {
 }
 
 #[test]
-fn emulates_all_twenty_four_canon_routes_at_the_ptp_boundary() {
+fn emulates_all_twenty_five_canon_routes_at_the_ptp_boundary() {
     for product in [0x3199, 0x319a, 0x323a, 0x3250, 0x3253, 0x326f] {
         let mut reading = camera(product);
         let mut transport = Camera::expect(vec![read(0x1015, &[LEGACY_PROPERTY], Some(301_123u32.to_le_bytes().to_vec()))]);
@@ -104,7 +104,7 @@ fn emulates_all_twenty_four_canon_routes_at_the_ptp_boundary() {
         transport.complete();
         assert_eq!(reading.count, Some(ShutterCount::live(301_123, CountKind::Mechanical, LEGACY_PROPERTY, false)));
     }
-    for product in [0x3281, 0x3294, 0x32ca] {
+    for product in [0x3281, 0x3294, 0x32af, 0x32ca] {
         let mut reading = camera(product);
         let mut transport = Camera::expect(vec![
             monitor(0, 2, OK), monitor(1, 3, OK),
@@ -128,6 +128,36 @@ fn emulates_all_twenty_four_canon_routes_at_the_ptp_boundary() {
         canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
         transport.complete();
         assert_eq!(reading.count, Some(ShutterCount::live(250_000, CountKind::Mechanical, RELEASE_PROPERTY, true)));
+    }
+}
+
+#[test]
+fn canon_usb_drains_and_retries_a_busy_shutter_property_once() {
+    for (first_event, retry, expected) in [
+        (true, None, 250_000),
+        (false, Some(OK), 250_000),
+        (false, Some(0x2019), 500_000),
+    ] {
+        let mut reading = camera(0x32f7);
+        let mut steps = vec![
+            read(0x1015, &[LEGACY_PROPERTY], Some(500_000u32.to_le_bytes().to_vec())),
+            control(0x9114, 1, OK), control(0x9115, 1, OK), read(0x9108, &[], Some(vec![])),
+            read(0x9116, &[], None), control(0x9127, RELEASE_PROPERTY, 0x2019),
+            read(0x9116, &[], first_event.then(|| release(250_000))),
+        ];
+        if let Some(code) = retry {
+            steps.extend([
+                control(0x9127, RELEASE_PROPERTY, code),
+                read(0x9116, &[], (code == OK).then(|| release(250_000))),
+            ]);
+        }
+        steps.extend([control(0x9115, 0, OK), control(0x9114, 0, OK)]);
+        let mut transport = Camera::expect(steps);
+        canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
+        transport.complete();
+        let reading = reading.count.unwrap();
+        assert_eq!(reading.value, expected);
+        assert_eq!(reading.is_upper_bound, expected == 250_000);
     }
 }
 

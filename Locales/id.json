@@ -90,7 +90,7 @@
   "OpeningPhoto": "Membaca foto…",
   "PhotoOpened": "Foto asli dimuat",
   "PhotoOpenFailed": "Foto tidak dapat dibuka",
-  "PhotoFormatsHelp": "Pilih foto asli Nikon (NEF atau JPEG), Fujifilm (RAF), Sony (ARW atau JPEG), atau Pentax (PEF atau DNG).",
+  "PhotoFormatsHelp": "Pilih foto asli Nikon (NEF atau JPEG), Fujifilm (RAF atau JPEG), Sony (ARW atau JPEG), Pentax (PEF atau DNG), atau Ricoh GR (DNG atau JPEG).",
   "PhotoCountUnavailable": "Foto ini tidak memiliki penghitung yang dapat dibaca.",
   "UsbPhotoHelp": "Pilih “{1}” untuk memperbarui informasi kamera melalui USB. Untuk membaca jumlah jepretan rana, pilih “{2}” dan pilih foto asli terbaru berformat {0} dari kamera ini.",
   "ImageCount": "Jumlah gambar",

@@ -103,8 +103,9 @@ export function validAddress(input) {
 export function cameraPhotoFormat(reading) {
   const maker = reading.maker.toLowerCase();
   if (maker.startsWith("nikon") && /^nikon (?:d\d+|z(?:\s|r$))/i.test(reading.model)) return "NEF / JPEG";
-  if (maker.startsWith("fujifilm")) return "RAF";
+  if (maker.startsWith("fujifilm")) return "RAF / JPEG";
   if (maker.startsWith("sony")) return "ARW / JPEG";
   if (maker.startsWith("pentax") || /^pentax /i.test(reading.model)) return "PEF / DNG";
+  if (maker.startsWith("ricoh") && /^(?:ricoh )?gr (?:iii(?:x)?(?: hdf)?|iv(?: hdf| monochrome)?)$/i.test(reading.model)) return "DNG / JPEG";
   return null;
 }

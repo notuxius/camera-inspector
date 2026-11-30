@@ -90,7 +90,7 @@
   "OpeningPhoto": "Foto wird gelesen…",
   "PhotoOpened": "Originalfoto geladen",
   "PhotoOpenFailed": "Foto konnte nicht geöffnet werden",
-  "PhotoFormatsHelp": "Wähle ein Originalfoto von Nikon (NEF oder JPEG), Fujifilm (RAF), Sony (ARW oder JPEG) oder Pentax (PEF oder DNG).",
+  "PhotoFormatsHelp": "Wähle ein Originalfoto von Nikon (NEF oder JPEG), Fujifilm (RAF oder JPEG), Sony (ARW oder JPEG), Pentax (PEF oder DNG) oder Ricoh GR (DNG oder JPEG).",
   "PhotoCountUnavailable": "Dieses Foto enthält keinen lesbaren Zählerstand.",
   "UsbPhotoHelp": "Wähle „{1}“, um die Kameradaten über USB zu aktualisieren. Für den Verschlusszählerstand wähle „{2}“ und öffne ein aktuelles Originalfoto dieser Kamera im Format {0}.",
   "ImageCount": "Bildzähler",

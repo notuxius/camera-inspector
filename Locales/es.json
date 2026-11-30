@@ -90,7 +90,7 @@
   "OpeningPhoto": "Leyendo foto…",
   "PhotoOpened": "Foto original cargada",
   "PhotoOpenFailed": "No se pudo abrir la foto",
-  "PhotoFormatsHelp": "Elige una foto original Nikon (NEF o JPEG), Fujifilm (RAF), Sony (ARW o JPEG) o Pentax (PEF o DNG).",
+  "PhotoFormatsHelp": "Elige una foto original Nikon (NEF o JPEG), Fujifilm (RAF o JPEG), Sony (ARW o JPEG), Pentax (PEF o DNG) o Ricoh GR (DNG o JPEG).",
   "PhotoCountUnavailable": "Esta foto no contiene un contador legible.",
   "UsbPhotoHelp": "Selecciona «{1}» para actualizar los datos de la cámara por USB. Para leer el número de disparos, selecciona «{2}» y elige una foto original reciente en formato {0} de esta cámara.",
   "ImageCount": "Contador de imágenes",

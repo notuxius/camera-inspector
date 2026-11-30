@@ -1,6 +1,6 @@
 # Camera Inspector
 
-A utility for reading camera details over USB or compatible Wi-Fi connections and checking counters in original Nikon, Fujifilm, Sony, and Pentax photos. It compares available mechanical counts with the manufacturer’s published durability ratings.
+A utility for reading camera details over USB or compatible Wi-Fi connections and checking counters in original Nikon, Fujifilm, Sony, Pentax, and Ricoh photos. It compares available mechanical counts with the manufacturer’s published durability ratings.
 
 ## Download
 
@@ -19,7 +19,7 @@ The [v0.9.0 standalone Windows build](https://github.com/notuxius/camera-inspect
 
 ## Use the app
 
-Select **Open original photo** and choose a recent, unedited Nikon NEF or JPEG, Fujifilm RAF, Sony ARW or JPEG, or Pentax PEF or DNG. The reading comes from metadata saved when the picture was taken. To read camera details over USB, follow these steps. See the [USB connection guide](docs/connect-usb.md) for model-specific menus and troubleshooting.
+Select **Open original photo** and choose a recent, unedited Nikon NEF or JPEG, Fujifilm RAF or JPEG, Sony ARW or JPEG, Pentax PEF or DNG, or compatible Ricoh GR DNG or JPEG. The reading comes from metadata saved when the picture was taken. To read camera details over USB, follow these steps. See the [USB connection guide](docs/connect-usb.md) for model-specific menus and troubleshooting.
 
 1. Connect the camera to your computer with a USB data cable and switch it on.
 2. If the camera asks for a USB mode, choose photo import, remote control, or PC connection.
@@ -74,7 +74,7 @@ A decrease can also follow a shutter replacement. To investigate a change from b
 | Format | Counter |
 | --- | --- |
 | **Nikon NEF and JPEG** | Dedicated mechanical count where present, otherwise the camera-reported shutter count. Electronic-only Z 8, Z 9, and ZR use the reported count when available. |
-| **Fujifilm RAF** | The camera’s image count, including on the X-E5 and X-T30 III. This counter may reset with a firmware update. |
+| **Fujifilm RAF or JPEG** | The camera’s image count where present, including on the X-E5 and X-T30 III. This counter may reset with a firmware update. [Fujifilm ImageCount tag](https://exiftool.org/TagNames/FujiFilm.html) |
 | **Sony ARW and JPEG** | Mechanical count on supported bodies such as the α6700 and α7 V when the file contains that field. Other supported layouts supply a camera-reported count. On the α1 II, α7 V, and α7R VI, a photo taken with the mechanical shutter can carry the mechanical counter. |
 | **Pentax PEF and DNG** | Camera-reported shutter count from the Pentax MakerNote when present. |
 
@@ -82,9 +82,9 @@ Photo import runs locally. The usage zone requires a mechanical count and a publ
 
 ## Canon USB support
 
-The USB reader has shutter-count routes for 22 target EOS models and retains legacy routes for the EOS 5D Mark II and original EOS 7D. See the [brand support table](#brand-support) for the model list and current support status.
+The USB reader has shutter-count routes for 23 target EOS models and retains legacy routes for the EOS 5D Mark II and original EOS 7D. See the [brand support table](#brand-support) for the model list and current support status.
 
-The headless checks emulate all 24 USB model routes at the shared PTP interface. They cover high counts on all three counter formats, rejected commands, session cleanup, and storage status. The diagnostic decoder uses both high bytes and the rotating low byte. A published EOS 5DS R capture for the same counter decodes to 189,052 and then 189,072 after 20 shots. An unfamiliar reply layout leaves the mechanical count unavailable. [USB product IDs](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/library.c) · [EOS R capture](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/cameras/canon-eos-r.txt) · [EOS R8 field tests](https://github.com/DigitalN/Open-Shutter-Count/blob/main/docs/R8-PROGRESS.md) · [5D Mark IV diagnostics](https://github.com/mvisonneau/openshuttercounter/blob/main/docs/PROTOCOL.md) · [6D Mark II captures](https://github.com/mvisonneau/openshuttercounter/pull/8) · [5DS R high-count captures](https://github.com/mvisonneau/openshuttercounter/pull/5)
+The headless checks emulate all 25 USB model routes at the shared PTP interface. They cover high counts on all three counter formats, rejected commands, recovery from a busy shutter-property request, session cleanup, and storage status. The diagnostic decoder uses both high bytes and the rotating low byte. A published EOS 5DS R capture decodes to 189,052 and then 189,072 after 20 shots. An unfamiliar reply layout leaves the mechanical count unavailable. [USB product IDs](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/library.c) · [EOS R capture](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/cameras/canon-eos-r.txt) · [EOS R8 field tests](https://github.com/DigitalN/Open-Shutter-Count/blob/main/docs/R8-PROGRESS.md) · [5D Mark IV diagnostics](https://github.com/mvisonneau/openshuttercounter/blob/main/docs/PROTOCOL.md) · [6D Mark II captures](https://github.com/mvisonneau/openshuttercounter/pull/8) · [5DS R high-count captures](https://github.com/mvisonneau/openshuttercounter/pull/5) · [Canon RF property retry](https://github.com/GreenMashedPotato/Canon-RF-Shutter-Count/blob/4640f8afeca9958c71701b7e551d435d4ecf7b3a/Sources/ShutterCountCore/ShutterCountReader.swift#L261-L284)
 
 The EOS 80D firmware 1.0.1 USB log lists the diagnostic commands, and a separate desktop reader reports successful 80D reads on firmware 1.0.1 through 1.0.3. Disable Wi-Fi/NFC and time-lapse movie mode before trying an 80D USB read. [80D USB protocol log](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/cameras/canon-80d.txt) · [80D firmware test results](https://app.camerashuttercount.com/nb/cameras/canon-eos-80d)
 
@@ -122,24 +122,24 @@ USB transport uses the Windows MTP extensions or ImageCaptureCore PTP commands. 
 
 ## Brand support
 
-USB metadata includes whichever of model, manufacturer, serial number, firmware, and battery charge the camera and operating system expose. Discovery accepts still cameras identified by Windows Portable Devices or ImageCaptureCore, allowing additional and future cameras to appear without an app update. USB mass storage and tethering modes can expose different details. All 24 Canon counter routes have emulator coverage. Camera model and firmware combinations still require physical hardware validation. [Windows device classification](https://learn.microsoft.com/windows/win32/wpd_sdk/wpd-device-types) · [Original RAW samples](https://raw.pixls.us/)
+USB metadata includes whichever of model, manufacturer, serial number, firmware, and battery charge the camera and operating system expose. Discovery accepts still cameras identified by Windows Portable Devices or ImageCaptureCore, allowing additional and future cameras to appear without an app update. USB mass storage and tethering modes can expose different details. All 25 Canon counter routes have emulator coverage. Camera model and firmware combinations still require physical hardware validation. [Windows device classification](https://learn.microsoft.com/windows/win32/wpd_sdk/wpd-device-types) · [Original RAW samples](https://raw.pixls.us/)
 
 See the [backlog](BACKLOG.md) for validation and implementation plans.
 
 | Brand and models | Current support in Camera Inspector |
 | --- | --- |
 | **Canon EOS:** 5D Mark II, 5D Mark III, 6D, 7D, 7D Mark II, 70D | USB mechanical shutter count via the legacy property, with single-actuation precision |
-| **Canon EOS:** 5D Mark IV, 6D Mark II, 80D | USB mechanical shutter count via Canon diagnostics, with single-actuation precision |
+| **Canon EOS:** 5D Mark IV, 5DS R, 6D Mark II, 80D | USB mechanical shutter count via Canon diagnostics, with single-actuation precision |
 | **Canon EOS:** 90D, 850D (Rebel T8i / Kiss X10i), M50 Mark II (Kiss M2), R, RP, R5, R5 Mark II, R6, R6 Mark II, R6 Mark III, R7, R8, R10, R50, R100 | USB mechanical shutter count via the EOS release event, reported as an upper bound in 1,000-actuation steps |
 | **Other Canon examples:** EOS R1, R3, R5 C, R6 V, R8 Mark II, R50 V, PowerShot G7 X and V1 | USB metadata |
 | **Nikon DSLR:** D3500, D5600, D7000, D7100, D7200, D7500, D500, D610, D750, D780, D800, D810, D850, D5, D6 | Shutter count from original NEF or JPEG photos and USB metadata |
 | **Nikon Z:** Z 5, Z 5II, Z 5IIC, Z 6, Z 6II, Z 6III, Z 7, Z 7II, Z 30, Z 50, Z 50II, Z fc, Z f, Z 8, Z 9, ZR | USB metadata and a counter where present in original NEF or JPEG photos |
 | **Sony Alpha:** α6700, α7C II, α7CR, α1 II, α7 V, α7R VI, FX2 | USB metadata and a mechanical count where present in original ARW or JPEG photos |
-| **Other Sony Alpha examples:** α6100, α6300, α6400, α6500, α6600, α7 III, α7 IV, α7C, α7R II through V, α7S II/III, α1, α9, α9 II, ZV-E10, FX3 | USB metadata and a camera-reported count where present in original ARW or JPEG photos |
-| **Fujifilm X and GFX:** X-E5, X-T30 III, X-M5, X-T5, X-S20, X100VI, GFX100RF and other X/GFX bodies | USB metadata, an image count from compatible RAF files, and manual entry of the mechanical count from XApp where available |
+| **Other Sony examples:** α5100, α6100, α6300, α6400, α6500, α6600, α7 III, α7 IV, α7C, α7R II through V, α7S II/III, α1, α9, α9 II, QX1, ZV-E10, FX3 | USB metadata and a camera-reported count where present in original ARW or JPEG photos. [Sony MakerNote layouts](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/Sony.pm#L7808-L7825) |
+| **Fujifilm X and GFX:** X-E5, X-T30 III, X-M5, X-T5, X-S20, X100VI, GFX100RF and other X/GFX bodies | USB metadata, an image count from compatible RAF or JPEG files, and manual entry of the mechanical count from XApp where available |
 | **Fujifilm X half and Sony α9 III** | USB metadata |
 | **Pentax:** K-3 Mark III, K-3 Mark III Monochrome, KF, K-1 Mark II and other Pentax bodies | USB metadata and a counter where the original PEF or DNG contains a supported MakerNote |
-| **Ricoh:** GR III, GR IIIx, GR IV, GR IV HDF, GR IV Monochrome | USB metadata |
+| **Ricoh:** GR III, GR IIIx, GR IV and their supported variants | USB metadata and the camera-reported count from compatible original DNG or JPEG files. [Ricoh MakerNote layout](https://github.com/exiftool/exiftool/blob/master/lib/Image/ExifTool/MakerNotes.pm#L897-L906) |
 | **Panasonic Lumix:** S1RII, S1II, S1IIE, S5II, S5IIX, G9 II, GH7 and other Lumix bodies | USB metadata |
 | **OM System and Olympus:** OM-1 Mark II, OM-3, OM-5 Mark II, E-M1 Mark III, PEN-F and other OM/Olympus bodies | USB metadata |
 | **Leica:** M11, M EV1, Q3, Q3 43, Q3 Monochrom, SL3, SL3-S | USB metadata |

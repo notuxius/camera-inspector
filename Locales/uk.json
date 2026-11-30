@@ -90,7 +90,7 @@
   "OpeningPhoto": "Читання фото…",
   "PhotoOpened": "Оригінал фото завантажено",
   "PhotoOpenFailed": "Не вдалося відкрити фото",
-  "PhotoFormatsHelp": "Виберіть оригінал фото Nikon (NEF або JPEG), Fujifilm (RAF), Sony (ARW або JPEG) чи Pentax (PEF або DNG).",
+  "PhotoFormatsHelp": "Виберіть оригінал фото Nikon (NEF або JPEG), Fujifilm (RAF або JPEG), Sony (ARW або JPEG), Pentax (PEF або DNG) чи Ricoh GR (DNG або JPEG).",
   "PhotoCountUnavailable": "Це фото не містить даних лічильника, які можна прочитати.",
   "UsbPhotoHelp": "Натисніть «{1}», щоб оновити дані камери через USB. Щоб дізнатися кількість спрацювань затвора, натисніть «{2}» і виберіть нещодавнє оригінальне фото з цієї камери у форматі {0}.",
   "ImageCount": "Лічильник зображень",

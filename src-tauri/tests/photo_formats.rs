@@ -36,6 +36,7 @@ fn text(bytes: &mut [u8], offset: usize, id: u16, dest: usize, value: &str) {
     let value = value.as_bytes();
     tag(bytes, offset, id, 2, (value.len() + 1) as u32, dest as u32);
     bytes[dest..dest + value.len()].copy_from_slice(value);
+    bytes[dest + value.len()] = 0;
 }
 
 fn jpeg(data: &[u8]) -> Vec<u8> {
@@ -79,7 +80,7 @@ fn nikon_nef_and_jpeg_handle_relative_makernotes_and_electronic_bodies() {
 }
 
 #[test]
-fn fuji_raf_uses_image_counts_and_bounds_preview_reads() {
+fn fuji_raf_and_jpeg_use_image_counts_and_bound_preview_reads() {
     let mut data = photo_data("FUJIFILM", "X-E5", "Digital Camera X-E5 Ver1.10");
     data[NOTE..NOTE + 12].copy_from_slice(b"FUJIFILM\x0c\0\0\0");
     short(&mut data, NOTE + 12, 1);
@@ -95,7 +96,9 @@ fn fuji_raf_uses_image_counts_and_bounds_preview_reads() {
     assert_eq!(reading.count.unwrap().kind, CountKind::Image);
     assert_eq!(reading.firmware.as_deref(), Some("1.10"));
     assert!(read("raf", &raf[..128]).is_err());
-    assert!(read("jpg", &preview).is_err());
+    let jpeg_reading = read("jpg", &preview).unwrap();
+    assert_eq!(jpeg_reading.source, Source::Jpeg);
+    assert_eq!(jpeg_reading.count, reading.count);
 }
 
 #[test]
@@ -117,6 +120,23 @@ fn sony_photo_counter_requires_the_mechanical_layout() {
 }
 
 #[test]
+fn sony_a5100_and_qx1_read_shutter_count_3_when_present() {
+    for model in ["ILCE-5100", "ILCE-QX1"] {
+        let mut data = photo_data("SONY", model, &format!("{model} v1.00"));
+        data.resize(0x400, 0);
+        short(&mut data, NOTE, 1);
+        tag(&mut data, NOTE + 2, 0x9050, 7, 0x1a4, 0x200);
+        assert!(read("arw", &data).unwrap().count.is_none());
+        data[0x3a0..0x3a4].copy_from_slice(&[27, 0, 0, 1]);
+        for reading in [read("arw", &data).unwrap(), read("jpg", &jpeg(&data)).unwrap()] {
+            let count = reading.count.unwrap();
+            assert_eq!(count.value, 0x0100_0003);
+            assert_eq!(count.kind, CountKind::Unspecified);
+        }
+    }
+}
+
+#[test]
 fn pentax_pef_and_dng_keep_the_reported_counter() {
     let mut data = photo_data("RICOH IMAGING COMPANY, LTD.", "PENTAX K-3 Mark III Monochrome", "PENTAX K-3 Mark III Monochrome Ver. 2.10");
     data[NOTE..NOTE + 10].copy_from_slice(b"PENTAX \0II");
@@ -134,4 +154,29 @@ fn pentax_pef_and_dng_keep_the_reported_counter() {
         assert_eq!(reading.count.unwrap().value, 495);
         assert_eq!(reading.count.unwrap().kind, CountKind::Unspecified);
     }
+}
+
+#[test]
+fn ricoh_gr_reads_dng_private_data_and_jpeg_makernotes() {
+    let mut data = photo_data("RICOH IMAGING COMPANY, LTD.", "RICOH GR IIIx", "RICOH GR IIIx Ver.1.40");
+    data[NOTE..NOTE + 8].copy_from_slice(b"RICOH\0II");
+    short(&mut data, NOTE + 8, 3);
+    tag(&mut data, NOTE + 10, 0x0006, 7, 4, 0x040ce707);
+    tag(&mut data, NOTE + 22, 0x0007, 7, 3, 0x00101509);
+    tag(&mut data, NOTE + 34, 0x005d, 7, 4, 0x14e20df1);
+    let jpg = read("jpg", &jpeg(&data)).unwrap();
+    short(&mut data, 0x100, 0);
+    tag(&mut data, 58, 0xc634, 1, 0x100, NOTE as u32);
+    let dng = read("dng", &data).unwrap();
+    assert_eq!(jpg.source, Source::Jpeg);
+    assert_eq!(dng.source, Source::Dng);
+    for reading in [jpg, dng] {
+        assert_eq!(reading.maker, "Ricoh");
+        assert_eq!(reading.model, "Ricoh GR IIIx");
+        let count = reading.count.unwrap();
+        assert_eq!(count.value, 495);
+        assert_eq!(count.kind, CountKind::Unspecified);
+    }
+    text(&mut data, 22, 0x0110, 0x68, "RICOH GR II");
+    assert!(read("dng", &data).is_err());
 }

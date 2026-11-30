@@ -411,7 +411,7 @@ export const sonyAliases = {
 
 export const cameraModels = {
   "Canon": [
-    "EOS 5D Mark II", "EOS 5D Mark III", "EOS 5D Mark IV", "EOS 6D", "EOS 6D Mark II", "EOS 7D", "EOS 7D Mark II",
+    "EOS 5D Mark II", "EOS 5D Mark III", "EOS 5D Mark IV", "EOS 5DS R", "EOS 6D", "EOS 6D Mark II", "EOS 7D", "EOS 7D Mark II",
     "EOS 70D", "EOS 80D", "EOS 90D", "EOS 850D", "EOS M50 Mark II", "EOS R", "EOS R1",
     "EOS R3", "EOS R5", "EOS R5 C", "EOS R5 Mark II", "EOS R6", "EOS R6 Mark II", "EOS R6 Mark III",
     "EOS R6 V", "EOS R7", "EOS R8", "EOS R8 Mark II", "EOS R10", "EOS R50", "EOS R50 V",

@@ -1,7 +1,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { companions, lowerBound, parseManualCount, rating, usage, validAddress } from "../ui/camera.js";
+import { cameraPhotoFormat, companions, lowerBound, parseManualCount, rating, usage, validAddress } from "../ui/camera.js";
 
 test("manual entries accept localized whole numbers up to the uint32 limit", () => {
   assert.equal(parseManualCount("৮৭০০০"), 87000);
@@ -33,4 +33,10 @@ test("keeps firmware-sensitive and platform-specific companion apps", () => {
 test("direct Wi-Fi entry accepts IPv4 addresses without ports", () => {
   assert.ok(validAddress("192.168.1.42"));
   for (const bad of ["192.168.1.42:15740", "01.1.2.3", "239.255.255.250", "127.0.1"]) assert.equal(validAddress(bad), false);
+});
+
+test("photo fallback offers Fujifilm JPEG and Ricoh GR formats", () => {
+  assert.equal(cameraPhotoFormat({ maker: "Fujifilm", model: "Fujifilm X-E5" }), "RAF / JPEG");
+  assert.equal(cameraPhotoFormat({ maker: "Ricoh", model: "Ricoh GR IIIx" }), "DNG / JPEG");
+  assert.equal(cameraPhotoFormat({ maker: "Ricoh", model: "Ricoh GR II" }), null);
 });
