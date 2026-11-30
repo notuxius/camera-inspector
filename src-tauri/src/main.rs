@@ -142,9 +142,10 @@ fn cancel_wifi(state: State<'_, Inspector>) {
 }
 
 #[tauri::command]
-async fn open_photo(app: AppHandle, state: State<'_, Inspector>) -> Result<Option<Report>, CameraFailure> {
+async fn open_photo(window: WebviewWindow, state: State<'_, Inspector>) -> Result<Option<Report>, CameraFailure> {
     background(state, move |_| {
-        let file = app.dialog().file()
+        let file = window.dialog().file()
+            .set_parent(&window)
             .add_filter("Original camera photo", &["nef", "arw", "raf", "pef", "dng", "jpg", "jpeg"])
             .blocking_pick_file();
         file.map(|file| {

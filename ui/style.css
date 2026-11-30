@@ -151,6 +151,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, dialog { scrollbar-gutter: stable; }
+html:has(dialog:modal), html[data-photo-picker-open] { overflow: hidden; }
 body { margin: 0; background: var(--background); color: var(--text); }
 [hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }

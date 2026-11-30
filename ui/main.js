@@ -544,6 +544,7 @@ el("photo").addEventListener("click", async () => {
   setBusy(true);
   const oldStatus = status;
   setStatus("OpeningPhoto");
+  document.documentElement.setAttribute("data-photo-picker-open", "");
   try {
     const next = await invoke("open_photo");
     if (next) {
@@ -558,6 +559,7 @@ el("photo").addEventListener("click", async () => {
     helpOverride = ["PhotoFormatsHelp"];
     render();
   } finally {
+    document.documentElement.removeAttribute("data-photo-picker-open");
     setBusy(false);
   }
 });
@@ -992,12 +994,22 @@ function checkInstalledDashboard() {
     return "Confirming the installed model picker did not preserve the USB reading.";
   }
   el("settings").click();
+  const dashboardOverflow = () => getComputedStyle(document.documentElement).overflowY;
+  if (dashboardOverflow() !== "hidden") {
+    return "Opening Settings did not lock dashboard scrolling.";
+  }
   el("open-feedback").click();
   if (!feedbackDialog.open || el("send-feedback").disabled || el("feedback-diagnostics").checked || el("feedback-email").value) {
     return "The installed app did not open a ready-to-send feedback form with optional fields off.";
   }
   feedbackDialog.close();
+  if (dashboardOverflow() !== "hidden") {
+    return "Closing Feedback unlocked dashboard scrolling while Settings was still open.";
+  }
   el("settings-dialog").close();
+  if (dashboardOverflow() === "hidden") {
+    return "Closing Settings did not restore dashboard scrolling.";
+  }
 
   const form = el("manual-form");
   const companionCard = el("companions");
