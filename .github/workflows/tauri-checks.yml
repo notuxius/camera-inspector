@@ -35,16 +35,9 @@ jobs:
           path: src-tauri/generated-licenses/THIRD-PARTY.txt
           if-no-files-found: error
   desktop:
+    name: Windows x64
     needs: licenses
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: >-
-          ${{ fromJSON(
-            (github.ref_type == 'tag' || github.ref == 'refs/heads/master') && vars.PUBLISH_MACOS != 'true'
-            && '["win-x64"]' || '["win-x64","macos-arm64"]'
-          ) }}
-    runs-on: ${{ matrix.platform == 'win-x64' && 'windows-2025' || 'macos-15' }}
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +52,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ matrix.platform }}-rust-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: ${{ matrix.platform }}-rust-
+          key: win-x64-rust-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: win-x64-rust-
       - name: Install build dependencies
         run: |
           rustup update stable
@@ -84,36 +77,10 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$version"
           grep -Fx "version = \"$version\"" src-tauri/Cargo.toml
       - name: Bundle Windows installer
-        if: runner.os == 'Windows'
         run: npm run tauri -- build --bundles nsis -- --locked
-      - name: Sign and bundle macOS release disk image
-        id: signed_macos
-        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_MACOS == 'true'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        shell: bash
-        run: |
-          : "${APPLE_CERTIFICATE:?Set the Apple Developer ID certificate secret}"
-          : "${APPLE_CERTIFICATE_PASSWORD:?Set the certificate password secret}"
-          : "${APPLE_SIGNING_IDENTITY:?Set the signing identity secret}"
-          : "${APPLE_ID:?Set the Apple ID secret}"
-          : "${APPLE_PASSWORD:?Set the Apple app-specific password secret}"
-          : "${APPLE_TEAM_ID:?Set the Apple Team ID secret}"
-          npm run tauri -- build --bundles dmg -- --locked
-      - name: Bundle macOS test disk image
-        if: runner.os == 'macOS' && steps.signed_macos.outcome == 'skipped'
-        env:
-          APPLE_SIGNING_IDENTITY: '-'
-        run: npm run tauri -- build --bundles dmg -- --locked
       - name: Smoke-test Windows installer
-        if: runner.os == 'Windows'
         env:
-          PACKAGE_FILE: CameraInspector-${{ matrix.platform }}.exe
+          PACKAGE_FILE: CameraInspector-win-x64.exe
         run: |
           $version = (Get-Content -LiteralPath src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $packages = @(Get-ChildItem src-tauri/target/release/bundle/nsis -File -Filter "*_${version}_*-setup.exe")
@@ -219,38 +186,8 @@ jobs:
             Assert-Reset $case
           }
           Copy-Item -LiteralPath $packages[0].FullName -Destination $env:PACKAGE_FILE
-      - name: Smoke-test macOS disk image
-        if: runner.os == 'macOS'
-        env:
-          PACKAGE_FILE: CameraInspector-${{ matrix.platform }}.dmg
-          MACOS_SIGNING_OUTCOME: ${{ steps.signed_macos.outcome }}
-        run: |
-          shopt -s nullglob
-          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          images=(src-tauri/target/release/bundle/dmg/*_"$version"_*.dmg)
-          test "${#images[@]}" -eq 1
-          volume="$RUNNER_TEMP/camera-inspector-volume"
-          hdiutil attach -nobrowse -readonly -mountpoint "$volume" "${images[0]}"
-          trap 'hdiutil detach "$volume"' EXIT
-          app="$volume/Camera Inspector.app"
-          binary="$app/Contents/MacOS/camera-inspector"
-          test "$(lipo -archs "$binary")" = arm64
-          codesign --verify --deep --strict "$app"
-          notices="$app/Contents/Resources/licenses"
-          cmp LICENSE "$notices/LICENSE.txt"
-          cmp src-tauri/generated-licenses/THIRD-PARTY.txt "$notices/THIRD-PARTY.txt"
-          cmp src-tauri/generated-licenses/RUST-STD.html "$notices/RUST-STD.html"
-          plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist"
-          plutil -extract NSLocalNetworkUsageDescription raw "$app/Contents/Info.plist"
-          if [[ "$MACOS_SIGNING_OUTCOME" == success ]]; then
-            xcrun stapler validate "$app"
-            spctl --assess --type execute "$app"
-          fi
-          python3 -c 'import subprocess,sys; subprocess.run([sys.argv[1], "--smoke-test"], timeout=30, check=True)' "$binary"
-          cp "${images[0]}" "$PACKAGE_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Windows' || steps.signed_macos.outcome == 'success'
         with:
-          name: CameraInspector-${{ matrix.platform }}
-          path: CameraInspector-${{ matrix.platform }}.${{ runner.os == 'Windows' && 'exe' || 'dmg' }}
+          name: CameraInspector-win-x64
+          path: CameraInspector-win-x64.exe
           if-no-files-found: error

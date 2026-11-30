@@ -27,7 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg"],
+    "targets": ["nsis"],
     "category": "Photography",
     "resources": {
       "../LICENSE": "licenses/LICENSE.txt",

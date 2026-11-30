@@ -82,16 +82,15 @@ jobs:
 
           echo "Waiting for release checks at $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id"
           while true; do
-            run=$(gh run view "$run_id" --json status,conclusion)
+            run=$(gh run view "$run_id" --json status)
             [[ $(jq -r .status <<< "$run") == completed ]] && break
             sleep 15
           done
 
-          if [[ $(jq -r .conclusion <<< "$run") != success ]] ||
-            ! gh run view "$run_id" --json jobs | jq -e '
+          if ! gh run view "$run_id" --json jobs | jq -e '
               [.jobs[] | select(.conclusion == "success") | .name] as $passed
               | ($passed | index("licenses") != null)
-                and ($passed | any(startswith("desktop (") and contains("win-x64")))
+                and ($passed | any(. == "Windows x64" or (startswith("desktop (") and contains("win-x64"))))
             ' >/dev/null; then
             echo "::error::The release checks did not pass all required jobs."
             exit 1

@@ -4,12 +4,7 @@ A utility for reading camera details over USB or compatible Wi-Fi connections an
 
 ## Download
 
-Download Camera Inspector from [the latest release](https://github.com/notuxius/camera-inspector/releases/latest). Tauri builds use the system webview and run without .NET.
-
-| Platform | Download |
-| --- | --- |
-| Windows x64 | Run the Windows installer. It installs Microsoft Edge WebView2 if needed. |
-| macOS 13 or later on Apple Silicon | Downloads are on hold pending Apple Developer ID signing. |
+Download the Windows x64 installer from [the latest release](https://github.com/notuxius/camera-inspector/releases/latest). The installer sets up Microsoft Edge WebView2 if needed. Tauri builds run without .NET.
 
 The [v0.9.0 standalone Windows build](https://github.com/notuxius/camera-inspector/releases/tag/v0.9.0) requires the [.NET 10 Desktop Runtime for Windows x64](https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe). See the release notes for other older downloads.
 
@@ -122,11 +117,11 @@ npm test
 cargo test --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
 ```
 
-Build the Windows installer with `npm run tauri -- build --bundles nsis -- --locked`. Build the macOS disk image on an Apple Silicon Mac with `npm run tauri -- build --bundles dmg -- --locked`. The packages are written under `src-tauri/target/release/bundle`.
+Build the Windows installer with `npm run tauri -- build --bundles nsis -- --locked`. The installer is written under `src-tauri/target/release/bundle`. On Apple Silicon, run `npm run tauri -- dev` to test a local source build.
 
-The Windows installer and macOS app bundles include the MIT license and third-party notices in their `licenses` resources. GitHub Actions generates the dependency notices from `Cargo.lock` and verifies the installed files against the build inputs.
+The Windows installer includes the MIT license and third-party notices in its `licenses` resources. GitHub Actions generates the dependency notices from `Cargo.lock` and verifies the installed files against the build inputs.
 
-GitHub Actions builds and smoke-tests both platforms and uploads the Windows installer. macOS disk images use ad-hoc signing for CI until Developer ID signing is ready. To resume macOS downloads, configure the signing secrets and set the `PUBLISH_MACOS` repository variable to `true`. A version tag matching the app version then produces a signed, notarized disk image for attachment to the GitHub Release. Verify the license and platform jobs on the published tag. [Tauri macOS signing guide](https://v2.tauri.app/distribute/sign/macos/)
+GitHub Actions runs the headless checks, smoke-tests the Windows x64 installer, and uploads it as a workflow artifact. Verify the license and Windows jobs on the published tag.
 
 USB transport uses the Windows MTP extensions or ImageCaptureCore PTP commands. [Microsoft WPD MTP documentation](https://learn.microsoft.com/en-us/windows/win32/wpd_sdk/supporting-mtp-extensions) · [Apple camera API](https://developer.apple.com/documentation/imagecapturecore/iccameradevice) · [libgphoto2 property definitions](https://github.com/gphoto/libgphoto2/blob/master/camlibs/ptp2/ptp.h)
 
