@@ -1,0 +1,101 @@
+name: Clean up release branch
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    if: github.event.release.prerelease != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify the release and delete its branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::notice::Skipping a tag outside the stable version format.'
+            exit 0
+          fi
+
+          published=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not')
+          if [[ "$published" != true ]]; then
+            echo "::error::$TAG is not a published stable release."
+            exit 1
+          fi
+
+          branch="codex/release-$TAG"
+          ref="refs/heads/$branch"
+          tip=$(git ls-remote --branches origin "$ref" | cut -f 1)
+          if [[ -z "$tip" ]]; then
+            echo "No branch to clean up for $TAG."
+            exit 0
+          fi
+
+          tag_ref="refs/tags/$TAG"
+          commit=$(git ls-remote --tags --sort=refname origin "$tag_ref" "${tag_ref}^{}" | tail -n 1 | cut -f 1)
+          if [[ -z "$commit" || ( "$GITHUB_EVENT_NAME" == release && "$commit" != "$GITHUB_SHA" ) ]]; then
+            echo "::error::Could not verify the published commit for $TAG."
+            exit 1
+          fi
+
+          merge_base=$(gh api "repos/$GH_REPO/compare/$tip...$commit" --jq .merge_base_commit.sha)
+          if [[ "$merge_base" != "$tip" ]]; then
+            echo "::error::$branch contains commits outside $TAG."
+            exit 1
+          fi
+
+          open_prs=$(gh api --method GET "repos/$GH_REPO/pulls" -f state=open \
+            -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[].html_url')
+          if [[ -n "$open_prs" ]]; then
+            echo "::error::$branch still has an open pull request."
+            printf '%s\n' "$open_prs"
+            exit 1
+          fi
+
+          for attempt in {1..12}; do
+            run_id=$(gh run list --workflow tauri-checks.yml --branch "$TAG" --commit "$commit" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n "$run_id" ]] && break
+            sleep 10
+          done
+          if [[ -z "$run_id" ]]; then
+            echo "::error::No Tauri checks ran for $TAG at $commit."
+            exit 1
+          fi
+
+          echo "Waiting for release checks at $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run_id"
+          while true; do
+            run=$(gh run view "$run_id" --json status,conclusion)
+            [[ $(jq -r .status <<< "$run") == completed ]] && break
+            sleep 15
+          done
+
+          if [[ $(jq -r .conclusion <<< "$run") != success ]] ||
+            ! gh run view "$run_id" --json jobs | jq -e '
+              [.jobs[] | select(.conclusion == "success") | .name] as $passed
+              | ($passed | index("licenses") != null)
+                and ($passed | any(startswith("desktop (") and contains("win-x64")))
+                and ($passed | any(startswith("desktop (") and contains("macos-arm64")))
+            ' >/dev/null; then
+            echo "::error::The release checks did not pass all required jobs."
+            exit 1
+          fi
+
+          git push --force-with-lease="$ref:$tip" origin ":$ref"
