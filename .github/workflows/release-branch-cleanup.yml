@@ -92,7 +92,6 @@ jobs:
               [.jobs[] | select(.conclusion == "success") | .name] as $passed
               | ($passed | index("licenses") != null)
                 and ($passed | any(startswith("desktop (") and contains("win-x64")))
-                and ($passed | any(startswith("desktop (") and contains("macos-arm64")))
             ' >/dev/null; then
             echo "::error::The release checks did not pass all required jobs."
             exit 1

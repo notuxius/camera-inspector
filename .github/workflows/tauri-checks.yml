@@ -39,16 +39,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: windows-2025
-            platform: win-x64
-            bundle: nsis
-            extension: exe
-          - runner: macos-15
-            platform: macos-arm64
-            bundle: dmg
-            extension: dmg
-    runs-on: ${{ matrix.runner }}
+        platform: >-
+          ${{ fromJSON(
+            (github.ref_type == 'tag' || github.ref == 'refs/heads/master') && vars.PUBLISH_MACOS != 'true'
+            && '["win-x64"]' || '["win-x64","macos-arm64"]'
+          ) }}
+    runs-on: ${{ matrix.platform == 'win-x64' && 'windows-2025' || 'macos-15' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,5 +252,5 @@ jobs:
         if: runner.os == 'Windows' || steps.signed_macos.outcome == 'success'
         with:
           name: CameraInspector-${{ matrix.platform }}
-          path: CameraInspector-${{ matrix.platform }}.${{ matrix.extension }}
+          path: CameraInspector-${{ matrix.platform }}.${{ runner.os == 'Windows' && 'exe' || 'dmg' }}
           if-no-files-found: error
