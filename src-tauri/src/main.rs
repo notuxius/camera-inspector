@@ -17,7 +17,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU32, Ordering}},
 };
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, Theme, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, Theme, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 const FIT_HEIGHT_ON_LOAD: u32 = u32::MAX;
@@ -228,6 +228,48 @@ fn native_theme(theme: &str) -> Result<Option<Theme>, String> {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn startup_background(theme: &str) -> tauri::webview::Color {
+    use tauri::webview::Color;
+    use windows::{
+        Win32::{
+            Foundation::ERROR_SUCCESS,
+            System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
+        },
+        core::w,
+    };
+
+    // Match the dashboard backgrounds in ui/style.css while WebView2 starts.
+    match theme {
+        "Dark" => Color(20, 27, 33, 255),
+        "Graphite" => Color(22, 23, 25, 255),
+        "Darkroom" => Color(28, 21, 21, 255),
+        "Light" => Color(242, 247, 251, 255),
+        "Paper" => Color(244, 238, 227, 255),
+        "Sage" => Color(232, 241, 232, 255),
+        _ => {
+            let mut light = 1u32;
+            let mut size = size_of_val(&light) as u32;
+            let status = unsafe {
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+                    w!("AppsUseLightTheme"),
+                    RRF_RT_REG_DWORD,
+                    None,
+                    Some((&mut light as *mut u32).cast()),
+                    Some(&mut size),
+                )
+            };
+            if status == ERROR_SUCCESS && light == 0 {
+                Color(22, 23, 25, 255)
+            } else {
+                Color(242, 247, 251, 255)
+            }
+        }
+    }
+}
+
 #[tauri::command]
 fn open_link(url: &str) -> Result<(), String> {
     let parsed = tauri::Url::parse(url).map_err(error)?;
@@ -426,7 +468,6 @@ fn main() {
             } else {
                 app.path().data_dir()?.join("Camera Inspector")
             };
-            let window = app.get_webview_window("main").ok_or_else(|| io::Error::other("Missing dashboard window."))?;
             let settings_dir = if cfg!(target_os = "windows") {
                 // The Windows uninstaller clears the bundle data directory on request.
                 let settings = app.path().app_local_data_dir()?;
@@ -437,9 +478,16 @@ fn main() {
             } else {
                 history_dir.clone()
             };
+            let theme = data::text(&settings_dir.join("theme.txt"));
+            let config = app.config().app.windows.iter().find(|config| config.label == "main")
+                .ok_or_else(|| io::Error::other("Missing dashboard window configuration."))?;
+            let builder = WebviewWindowBuilder::from_config(app, config)?;
+            #[cfg(target_os = "windows")]
+            let builder = builder.background_color(startup_background(&theme));
+            let window = builder.build()?;
             let fitted_height = Arc::new(AtomicU32::new(FIT_HEIGHT_ON_LOAD));
             let center_on_startup = smoke || !restore_window(&window, &settings_dir.join("window.json"), fitted_height.clone());
-            let _ = apply_theme(&window, &data::text(&settings_dir.join("theme.txt")));
+            let _ = apply_theme(&window, &theme);
             app.manage(Inspector {
                 settings_dir, history_dir, devices: Arc::default(), operation: Arc::default(),
                 cancelled: Arc::default(), smoke, center_on_startup, fitted_height,
