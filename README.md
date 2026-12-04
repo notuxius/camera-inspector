@@ -42,6 +42,12 @@ The **Language** and **Theme** settings both default to **System**. Camera Inspe
 
 Select **Settings → About → Send feedback** to send a private report to the maintainer through Formspree. You can include a reply email and preview optional diagnostic details before sending. Failed scans and photo imports also offer a **Report a problem** button.
 
+### Feedback privacy
+
+Formspree processes and delivers the report to the Camera Inspector maintainer. The report contains the message you enter, an email address if you provide one, and the diagnostic fields you choose to send. Review the preview and leave personal information out of the message. The feedback form does not attach photos or upload their contents. If you need access to, correction of, or deletion of an earlier report, use the feedback form and provide enough information to identify it without repeating private details.
+
+[Formspree privacy policy](https://formspree.io/legal/privacy-policy/)
+
 The dashboard fits its content on first launch. Camera Inspector remembers the window position and any custom height when you reopen it. The Windows installer and uninstaller keep saved settings and Wi-Fi pairing by default. Select **Reset settings** to clear the language, theme, and window position. Select **Reset Wi-Fi pairing identity** to clear the identity used by your paired cameras. You can select either option or both. Shutter history is kept.
 
 For silent installation or uninstallation, pass `/S` with `/CLEARSETTINGS`, `/CLEARWIFIIDENTITY`, or both. The installer still accepts `/FRESH` to reset both. The uninstaller still accepts `/DELETEAPPDATA` for full application-data cleanup, including both resets.
