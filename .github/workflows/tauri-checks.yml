@@ -81,17 +81,19 @@ jobs:
       - name: Download and verify NSIS tools
         shell: bash
         run: |
-          # Match the toolkit and plugin cache used by the locked Tauri CLI.
-          tools="$(cygpath -u "$LOCALAPPDATA")/tauri"
           temp_dir=$(cygpath -u "$RUNNER_TEMP")
-          plugin_dir="$tools/NSIS-plugins/nsis_tauri_utils-0.6.1"
-          mkdir -p "$plugin_dir"
           bash scripts/download-verified.sh https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip \
             ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8 "$temp_dir/nsis-3.13.zip"
           bash scripts/download-verified.sh https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip \
             83aede92017ac290a7f2bd606b01950cab2c0e88093d5f2dc9d2ae83bd94db96 "$temp_dir/nsis_tauri_utils.zip"
-          unzip -oq "$temp_dir/nsis-3.13.zip" -d "$tools"
-          unzip -oq "$temp_dir/nsis_tauri_utils.zip" -d "$plugin_dir"
+      - name: Extract verified NSIS tools
+        shell: pwsh
+        run: |
+          # Match the toolkit and plugin cache used by the locked Tauri CLI.
+          $tools = Join-Path $env:LOCALAPPDATA 'tauri'
+          $plugins = Join-Path $tools 'NSIS-plugins/nsis_tauri_utils-0.6.1'
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'nsis-3.13.zip') -DestinationPath $tools -Force
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'nsis_tauri_utils.zip') -DestinationPath $plugins -Force
       - name: Bundle Windows installer
         run: npm run tauri -- build --bundles nsis -- --locked
       - name: Smoke-test Windows installer
