@@ -12,6 +12,7 @@
 
 | Camera | Setting to try |
 | --- | --- |
+| Canon EOS RP | End any active Wi-Fi connection and turn off **Time-lapse movie** before connecting the USB cable. If the shutter count is still blank, close EOS Utility, switch the camera off and on, and scan again. [Canon EOS RP troubleshooting](https://support.usa.canon.com/kb/s/article/ART173831) |
 | Canon EOS R8 | **Choose USB connection app** → **Photo Import/Remote Control**. [Canon EOS R8 manual](https://cam.start.canon/en/C013/manual/html/UG-08_Set-up_0270.html) |
 | Canon EOS 80D | Under **Wireless communication settings**, set **Wi-Fi/NFC** to **Disable** before plugging in. If communication still fails, disable **Time-lapse movie**. [Canon EOS 80D connection help](https://www.canon.com.au/support/sims-content?cid=A966D14A39D74179808986DCF60BAE73&pid=34e72355beb849bc8102cae315dd95d2) · [Canon EOS 80D manual, p. 495](https://gdlp01.c-wss.com/gds/0/0300022720/03/EOS_80D_Instruction_Manual_EN.pdf#page=495) |
 | Nikon Z 8 | In the network menu, choose **USB data connection** → **MTP/PTP**. Plug the cable into the camera’s **USB data** connector. [Nikon USB settings](https://onlinemanual.nikonimglib.com/z8/en/nwm_usb_%20data_connection_363.html) · [Nikon Z 8 USB ports](https://onlinemanual.nikonimglib.com/z8/en/computers_connecting_via_usb_89.html) |

@@ -145,17 +145,62 @@ fn emulates_all_thirty_canon_routes_at_the_ptp_boundary() {
         0x330b, 0x330c, 0x330d, 0x3312, 0x3314, 0x3323]
     {
         let mut reading = camera(product);
-        let mut transport = Camera::expect(vec![
-            read(0x1015, &[LEGACY_PROPERTY], Some(500_000u32.to_le_bytes().to_vec())),
+        let mut steps = vec![];
+        if !matches!(product, 0x32da | 0x32e2) {
+            steps.push(read(0x1015, &[LEGACY_PROPERTY], Some(500_000u32.to_le_bytes().to_vec())));
+        }
+        steps.extend([
             control(0x9114, 1, OK), control(0x9115, 1, OK),
             read(0x9108, &[], Some(vec![])), read(0x9116, &[], Some(release(250_000))),
             control(0x9115, 0, OK), control(0x9114, 0, OK),
         ]);
+        let mut transport = Camera::expect(steps);
         canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
         transport.complete();
         assert_eq!(reading.count, Some(ShutterCount::live(250_000, CountKind::Mechanical, RELEASE_PROPERTY, true)));
         assert_eq!(reading.total_shutter_bound, Some(251_000));
     }
+}
+
+#[test]
+fn canon_usb_reissues_the_release_request_when_no_count_arrives() {
+    let empty_events = [8u32, 0].into_iter().flat_map(u32::to_le_bytes).collect::<Vec<_>>();
+    for (product, recovered) in [(0x32e2, true), (0x32e2, false), (0x32d2, true), (0x32f5, true), (0x32f7, true)] {
+        let mut reading = camera(product);
+        reading.battery = Some(100);
+        let mut steps = vec![];
+        if product != 0x32e2 {
+            steps.push(read(0x1015, &[LEGACY_PROPERTY], None));
+        }
+        steps.extend([
+            control(0x9114, 1, OK), control(0x9115, 1, OK), read(0x9108, &[], Some(vec![])),
+            read(0x9116, &[], None), control(0x9127, RELEASE_PROPERTY, OK),
+        ]);
+        steps.extend((0..4).map(|_| read(0x9116, &[], Some(empty_events.clone()))));
+        steps.extend([
+            control(0x9127, RELEASE_PROPERTY, OK),
+            read(0x9116, &[], recovered.then(|| release(32_000))),
+            control(0x9115, 0, OK), control(0x9114, 0, OK),
+        ]);
+        let mut transport = Camera::expect(steps);
+        canon::read_eos(&mut transport, &mut reading, None, true).unwrap();
+        transport.complete();
+        assert_eq!(reading.count, recovered.then(|| ShutterCount::live(32_000, CountKind::Mechanical, RELEASE_PROPERTY, true)));
+        assert_eq!(reading.total_shutter_bound, recovered.then_some(33_000));
+        assert_eq!(reading.battery, Some(100));
+    }
+}
+
+#[test]
+fn canon_wifi_reads_the_legacy_property_when_release_events_are_unavailable() {
+    let mut reading = Reading::new("Canon EOS R6 Mark II".into(), "Canon".into(), Source::Wifi);
+    let mut transport = Camera::expect(vec![
+        read(0x1015, &[LEGACY_PROPERTY], Some(32_000u32.to_le_bytes().to_vec())),
+    ]);
+    canon::read_eos(&mut transport, &mut reading, Some(&[0x1015]), false).unwrap();
+    transport.complete();
+    assert_eq!(reading.count, Some(ShutterCount::live(32_000, CountKind::Unspecified, LEGACY_PROPERTY, false)));
+    assert_eq!(reading.total_shutter_bound, None);
 }
 
 #[test]

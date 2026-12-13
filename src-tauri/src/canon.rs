@@ -201,9 +201,16 @@ pub fn read_eos(
     let wifi = advertised_operations.is_some();
     let supports = |operation| advertised_operations.is_none_or(|ops| ops.contains(&operation));
     let protocol = protocol_for(&reading.model);
+    let model = model_key(&reading.model);
+    let event_channel = supports(GET_EVENT) && supports(SET_EVENT_MODE);
+    // Legacy property queries can stall USB reads on the EOS R/RP and Wi-Fi reads on release-event bodies.
+    let skip_legacy = if wifi {
+        protocol == Protocol::Release && event_channel && supports(REQUEST_PROPERTY)
+    } else {
+        matches!(model.as_str(), "EOSR" | "EOSRP")
+    };
     if !wifi && identified_usb_model && protocol == Protocol::Monitor {
         // The mirror address is confirmed by controlled captures on this body and firmware.
-        let model = model_key(&reading.model);
         let firmware = reading.firmware.as_deref().unwrap_or_default().trim();
         let read_mirror = model == "EOS5DMARKIV" && matches!(firmware, "1.2.1" | "Ver. 1.2.1");
         let (shutter, mirror) = read_monitor(transport, read_mirror)?;
@@ -213,7 +220,7 @@ pub fn read_eos(
             return Ok(());
         }
     }
-    let legacy = if supports(GET_PROPERTY) && (!wifi || protocol != Protocol::Unknown) {
+    let legacy = if !skip_legacy && supports(GET_PROPERTY) && (!wifi || protocol != Protocol::Unknown) {
         transport.read(GET_PROPERTY, &[LEGACY_PROPERTY])?
             .filter(|data| data.len() == 4).map(|data| le32(&data)).filter(|value| *value != u32::MAX)
     } else {
@@ -222,9 +229,7 @@ pub fn read_eos(
     let mut report = Events {
         protocol, legacy, scalar_release: None, release: None, error: None, battery: None,
     };
-    if (!wifi && legacy.is_some() && protocol != Protocol::Release)
-        || !supports(GET_EVENT) || !supports(SET_EVENT_MODE)
-    {
+    if (!wifi && legacy.is_some() && protocol != Protocol::Release) || !event_channel {
         report.apply(reading, wifi);
         return Ok(());
     }
@@ -244,7 +249,7 @@ pub fn read_eos(
         poll(transport, &mut report, 3, wifi)?;
         if supports(REQUEST_PROPERTY) {
             // The EOS 6D Mark II times out on the legacy property request over Wi-Fi.
-            let skip_legacy_request = wifi && protocol == Protocol::Monitor && model_key(&reading.model) == "EOS6DMARKII";
+            let skip_legacy_request = skip_legacy || (wifi && model == "EOS6DMARKII");
             for property in if protocol == Protocol::Release {
                 &[RELEASE_PROPERTY, LEGACY_PROPERTY][..]
             } else {
@@ -259,17 +264,23 @@ pub fn read_eos(
                     continue;
                 }
                 let args = [*property];
-                let mut code = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
-                if !wifi && code == DEVICE_BUSY {
+                let code = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
+                let busy = !wifi && code == DEVICE_BUSY;
+                if code == OK {
+                    poll(transport, &mut report, 4, wifi)?;
+                } else if busy {
                     poll(transport, &mut report, 2, wifi)?;
+                }
+                let retry_release = !wifi && protocol == Protocol::Release && *property == RELEASE_PROPERTY && code == OK;
+                if busy || retry_release {
                     if report.has_mechanical() || (*property == LEGACY_PROPERTY && report.legacy.is_some()) {
                         continue;
                     }
                     thread::sleep(Duration::from_millis(300));
-                    code = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
-                }
-                if code == OK || (!wifi && code == DEVICE_BUSY) {
-                    poll(transport, &mut report, 4, wifi)?;
+                    let retry = transport.execute(REQUEST_PROPERTY, &args, Direction::None)?.code;
+                    if matches!(retry, OK | DEVICE_BUSY) {
+                        poll(transport, &mut report, 4, wifi)?;
+                    }
                 }
             }
         }
