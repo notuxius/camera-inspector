@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/camera.test.js",
+    "test": "node --test",
     "licenses": "node scripts/prepare-licenses.js",
     "tauri": "tauri"
   },
